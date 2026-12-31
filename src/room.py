@@ -233,11 +233,34 @@ def panel(x, y, w, h, title=None):
     if title:
         text(title, .026, (x, y + h / 2 - .024, .0155), WHITEP, (0, 0, 0), parent=desk)
 
+def arc(cx, r, w, a0, a1, n=16):
+    """A bent bar: part of a ring, r wide outside, w thick."""
+    p = [(math.radians(a0 + (a1 - a0) * i / n)) for i in range(n + 1)]
+    return [(cx + math.cos(a) * r, math.sin(a) * r) for a in p] + [(cx + math.cos(a) * (r - w), math.sin(a) * (r - w)) for a in reversed(p)]
+
+def rounded(pts, k=.22, n=6):
+    """The same outline with soft corners."""
+    out = []
+    for i, b in enumerate(pts):
+        a, c = pts[i - 1], pts[(i + 1) % len(pts)]; p = [b[j] + (a[j] - b[j]) * k for j in (0, 1)]; q = [b[j] + (c[j] - b[j]) * k for j in (0, 1)]
+        for t in (m / n for m in range(n + 1)): out.append(tuple((1 - t) ** 2 * p[j] + 2 * t * (1 - t) * b[j] + t * t * q[j] for j in (0, 1)))
+    return out
+
+# signs printed on the keys: easier to see than letters
+SIGN = {
+    '<': [rounded([(-.036, 0), (.024, .038), (.024, -.038)])],
+    '>': [rounded([(.036, 0), (-.024, -.038), (-.024, .038)])],
+    'SND': [[(-.044, -.014), (-.026, -.014), (-.004, -.034), (-.004, .034), (-.026, .014), (-.044, .014)], arc(-.004, .024, .008, -48, 48), arc(-.004, .042, .008, -48, 48)],
+    'FULL': [[(sx * .044, sy * .034), (sx * .044, sy * .012), (sx * .035, sy * .012), (sx * .035, sy * .025), (sx * .02, sy * .025), (sx * .02, sy * .034)] for sx in (-1, 1) for sy in (-1, 1)],
+}
+
 def key(name, x, y, label, w=.12, h=.1):
     """A square lit push button, big enough to be a click target."""
     box((w + .024, h + .024, .02), (x, y, .018), BAKE, parent=desk, bev=.005)
     box((w, h, .034), (x, y, .034), IVORY, parent=desk, bev=.01)
-    text(label, h * (.62 if len(label) == 1 else .4), (x, y, .0525), BLACKC, (0, 0, 0), font='din', parent=desk)
+    v = []; f = []
+    for q in SIGN[label]: f.append(range(len(v), len(v) + len(q))); v += [(px, py, 0) for px, py in q]
+    me = bpy.data.meshes.new('sign'); me.from_pydata(v, [], f); o = bpy.data.objects.new('sign', me); o.location = (x, y, .0525); link(o, BLACKC, desk)
     spot(name, desk, w + .03, h + .03, (x, y, .05), 'xy')
 
 def toggle(x, y, up):

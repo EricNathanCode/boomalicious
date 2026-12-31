@@ -40,8 +40,8 @@ export class Silo {
     solid(new T.BoxGeometry(10.4, .5, 2.6), conc, 0, .2, -6.4); solid(roll(.24, 9.6), chrome, 0, 1, -5.7);
     for (const k of [-1, 1]) {
       for (const x of [2.55, 4.45]) { solid(new T.BoxGeometry(.5, 1.1, 1.5), dk, k * x, .75, -5.8); solid(roll(.55, .5), dk, k * x, 1, -5.7); solid(roll(.34, .6), yel, k * x, 1, -5.7); for (const z of [-6.8, -4.95]) add(new T.CylinderGeometry(.09, .09, .16, 6), chrome, k * x, .5, z); }
-      solid(roll(.5, 1.2), green, k * 3.5, 0, 0, this.lid); solid(new T.BoxGeometry(.95, .55, 9.2), green, k * 3.5, .3, 4.4, this.lid).scale.z = .78; solid(new T.BoxGeometry(.3, .5, 1.4), dk, k * 3.5, -.35, 1.1, this.lid);
-      solid(new T.BoxGeometry(1, .3, 1.2), dk, k * 5.9, .15, 1.6); solid(roll(.26, .7), yel, k * 5.9, .45, 1.6); solid(new T.BoxGeometry(1.1, .4, .6), dk, k * 5.3, -.4, 3.2, this.lid); solid(roll(.22, .7), yel, k * 5.9, -.4, 3.2, this.lid);
+      solid(roll(.5, 1.2), green, k * 3.5, 0, 0, this.lid); solid(new T.BoxGeometry(.95, .55, 8), green, k * 3.5, .3, 4, this.lid); solid(new T.BoxGeometry(.3, .5, 1.4), dk, k * 3.5, -.35, 1.1, this.lid);
+      solid(new T.BoxGeometry(1, .3, 1.2), dk, k * 5.9, .15, 1.6); solid(roll(.26, .7), yel, k * 5.9, .45, 1.6); solid(new T.BoxGeometry(2.9, .75, .8), dk, k * 4.4, -.2, 3.2, this.lid); solid(roll(.22, .7), yel, k * 5.9, -.4, 3.2, this.lid);
     }
     // two three-stage pistons between ground mount and lid mount
     this.legs = [-1, 1].map(k => { const o = new T.Group(); for (const [w, m] of [[.12, chrome], [.18, chrome], [.26, dk]]) solid(new T.CylinderGeometry(w, w, 1, 18), m, 0, .5, 0, o); s.add(o); return { o, a: V3(k * 5.9, .45, 1.6), b: V3(k * 5.9, -.4, 3.2) }; });

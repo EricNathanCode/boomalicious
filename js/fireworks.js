@@ -69,8 +69,8 @@ export class Fireworks {
   ring(o, r, n, col, tilt = 0, sides = 0, spin = 0) {
     const U = this.unit, c = COL[col], ct = Math.cos(tilt), st = Math.sin(tilt);
     for (let i = 0; i < n; i++) {
-      const a = i / n * Math.PI * 2; let k = r * U * 1.7;
-      if (sides) { const w = Math.PI * 2 / sides, m = ((a % w) + w) % w - w / 2; k *= Math.cos(w / 2) / Math.cos(m) * 1.5; }
+      let a = i / n * Math.PI * 2, k = r * U * 1.7;
+      if (sides) { const w = Math.PI * 2 / sides, e = Math.floor(i / n * sides), m = Math.atan((2 * (i / n * sides - e) - 1) * Math.tan(w / 2)); a = (e + .5) * w + m; k *= Math.cos(w / 2) / Math.cos(m) * 1.5; }   // even steps along each side, starting on a corner
       const x = Math.sin(a + spin) * k, y = Math.cos(a + spin) * k;
       this.spark(o, [x * ct, y, x * st], 2.6 * (.95 + Math.random() * .1), c, 6.5, 1.7, .55, .13, .3);
     }

@@ -12,7 +12,7 @@ const touch = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.t
 let R; try { R = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('#msg').textContent = 'This firecracker needs WebGL. Please open it in a newer browser.'; throw e; }
 R.autoClear = false; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NoToneMapping;
 
-const loadImg = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `art/${n}.jpg`; });
+const loadImg = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `art/${n}.jpg?v=6`; });
 const names = ['base', 'alarm', 'glow', 'button', 'metal', 'concrete', 'planet', 'map'];
 const [spots, ...imgs] = await Promise.all([fetch('room.json').then(r => r.json()), ...names.map(loadImg)]).catch(e => { $('#msg').textContent = 'A file did not load. Check your connection and refresh the page.'; throw e; });
 const img = Object.fromEntries(names.map((n, i) => [n, imgs[i]]));
@@ -70,10 +70,10 @@ const tick1 = () => snd.play('click', { gain: .7, dur: .5 }), live = s => $('#li
 const hot = {}; for (const b of document.querySelectorAll('[data-spot]')) hot[b.dataset.spot] = b;
 hot.prev.onclick = () => pick(-1); hot.next.onclick = () => pick(1); hot.tprev.onclick = () => visit(-1); hot.tnext.onclick = () => visit(1); hot.map.onclick = aimAt; hot.launch.onclick = fire;
 hot.full.onclick = () => { S.full = !S.full; tick1(); }; 
-// a hand shows what to press next: aim, pick, launch. Each step is done once it has been used.
+// an arrow shows what to press next: aim, pick, launch. The arrow and the glow stop after 20 seconds in the room or at the first launch.
 const used = new Set(), STEPS = [['map', 'map', 'tprev', 'tnext'], ['next', 'next', 'prev'], ['launch', 'launch']];
 for (const n in hot) hot[n].addEventListener('click', () => { used.add(n); guide(); });
-function guide() { const s = STEPS.find(([, ...k]) => !k.some(n => used.has(n))) || STEPS[2]; for (const n in hot) hot[n].classList.toggle('point', n === s[0]); }
+function guide() { const done = used.has('launch') || used.has('time'), s = STEPS.find(([, ...k]) => !k.some(n => used.has(n))); document.body.classList.toggle('knows', done); for (const n in hot) hot[n].classList.toggle('point', !done && n === s[0]); }
 guide();
 const toggleSound = () => { snd.mute(!snd.muted); for (const b of [hot.sound, $('#mute')]) b.setAttribute('aria-pressed', snd.muted); $('#mute').textContent = snd.muted ? 'SOUND OFF' : 'SOUND ON'; }; hot.sound.onclick = $('#mute').onclick = toggleSound;
 for (const b of document.querySelectorAll('[data-focus]')) b.onclick = () => { S.focus = b.dataset.focus; tabs(); };
@@ -128,7 +128,7 @@ function fire() { if (S.mode === 'room') go('alarm'); }
 $('#skip').onclick = () => go({ alarm: 'silo', silo: 'flight', flight: 'dive', dive: 'city' }[S.mode] || 'room');
 $('#again').onclick = () => go('room');
 canvas.addEventListener('pointerdown', e => { if (S.mode !== 'city' || city.t < BURST + 1) return; const [ex, ey] = at(e), p = V3(ex / W * 2 - 1, 1 - ey / H * 2, .5).unproject(city.camera), o = city.camera.position, d = p.sub(o).normalize(), k = -o.z / d.z; city.random(aspect, V3(o.x + d.x * k, Math.max(150, o.y + d.y * k), 0)); });
-$('#start').onclick = async () => { $('#start').disabled = true; $('#start').textContent = 'POWERING UP'; snd.wake(); if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {}); await snd.load(); S.bootAt = clock; snd.play('switch', { gain: 1 }); go('room'); hot.launch.focus({ preventScroll: true }); };
+$('#start').onclick = async () => { $('#start').disabled = true; $('#start').textContent = 'POWERING UP'; snd.wake(); if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {}); await snd.load(); S.bootAt = clock; snd.play('switch', { gain: 1 }); go('room'); setTimeout(() => { used.add('time'); guide(); }, 20000); hot.launch.focus({ preventScroll: true }); };
 
 // ---- every frame ----
 let frame = 0;
