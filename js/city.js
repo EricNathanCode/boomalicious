@@ -3,6 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import { V3, lerp, smooth, clamp, rng, NOISE } from './gfx.js';
 import { Puffs } from './puffs.js';
 import { Fireworks, PARTY } from './fireworks.js';
+import { heartAt } from './missiles.js';
 import { sky } from './silo.js';
 
 export const HIT = 1.6, BURST = 7.4, YEAR = 14.5, DIVE = 4;
@@ -89,15 +90,29 @@ export class City {
   show(o) {
     const F = this.fw, k = this.low ? .5 : 1, r = Math.random, id = this.m.id;
     F.ball(o, 430, 620 * k, 'gold', { bright: 7, inner: 'red', trail: .5, life: 3 }); F.crackle(o, 330, 200 * k);
+    if (id === 'boompanes') for (let i = 0; i < 5; i++) F.at(.8 + i * 1.05, () => { const p = V3([-520, 520, 0, -300, 300][i], [660, 660, 860, 780, 780][i], 0); F.ball(p, 400, 420 * k, i % 2 ? 'gold' : 'red', { bright: 6.5, inner: i % 2 ? 'red' : 'gold', life: 2.8 }); F.crackle(p, 260, 90 * k); });
+    if (id === 'huss') for (let i = 0; i < 20; i++) F.at(.4 + (i >> 1) * .55 + (i % 2) * .16, () => { const x = ((i >> 1) % 5 - 2) * 300, z = i % 2 ? 90 : -90; F.rise(V3(x * .4 + z, 20, 0), V3(x + z * 1.5, 620 + (i % 3) * 120, 0), .7, 'white', p => F.ball(p, 170, 100 * k, i % 2 ? 'cyan' : 'orange', { inner: 'white', life: 1.6 })); });
+    if (id === 'love') [[0, 700, 360], [-640, 640, 240], [640, 640, 240], [-380, 920, 160], [380, 920, 160]].forEach(([x, y, z], i) => F.at(1 + i * .75, () => { const n = (z > 200 ? 170 : 100) * (this.low ? .65 : 1), pts = Array.from({ length: n * 1.6 | 0 }, (_, q) => { const [a, b] = heartAt(q / n), c = q < n ? 1 : .62; return [x + a * z * c, y + b * z * c, 0, q < n ? (i ? 'pink' : 'red') : 'white']; }); F.picture(V3(x, y, 0), pts, 'pink', 3.2); }));
+    if (id === 'back') for (let i = 0; i < 18; i++) F.at(.6 + i * .3 + (i > 8 ? .5 : 0), () => { const a = i < 9 ? i / 8 : (17 - i) / 8, p = V3(lerp(-780, 780, a), 560 + 300 * Math.sin(a * 3.14159), 0); F.ball(p, 210, 130 * k, i < 9 ? 'orange' : 'red', { inner: 'gold', trail: .5 }); if (i % 3 === 2) F.willow(p, 260, 150 * k, 'orange'); });
+    if (id === 'skibidi') for (let i = 0; i < 26; i++) F.at(.5 + i * .22, () => { const p = V3((r() - .5) * 1400, 430 + r() * 480, 0), c = ['green', 'pink', 'gold', 'cyan', 'purple'][i % 5]; F.ring(p, 110 + r() * 110, 66 * k, c, r() * 1.2, [0, 3, 4, 5][i % 4], r() * 3); if (i % 3 === 0) F.crackle(p, 150, 50 * k, 'white'); });
+    if (id === 'rizz') for (let i = 0; i < 9; i++) F.at(.8 + i * .62, () => { const p = V3((i % 3 - 1) * 480, 600 + (i * 5 % 3) * 130, 0); F.ball(p, 290, 200 * k, i % 2 ? 'purple' : 'gold', { twinkle: 1, life: 3.4, inner: i % 2 ? 'gold' : 'purple' }); });
+    if (id === 'six') for (let i = 0; i < 4; i++) F.at(.9 + i * 1.25, () => { const six = i % 2 === 0, x = six ? -330 : 330, y = six ? 690 : 740; F.picture(V3(x, y, 0), this.words(six ? '6' : '7', x, y, 2300, six ? 'cyan' : 'orange', six ? 'cyan' : 'gold', '150px Arial,sans-serif'), six ? 'cyan' : 'orange', 2.7); });
+    if (id === 'weng') for (let i = 0; i < 44; i++) F.at(.5 + i * .13, () => { const a = i * .5, q = 60 + i * 13, p = V3(Math.cos(a) * q * 1.3, 690 + Math.sin(a) * q * .55, 0); F.ball(p, 85, 46 * k, ['gold', 'orange', 'purple', 'pink'][i % 4], { life: 1.9, inner: i % 3 ? null : 'white' }); });
+    if (id === 'ulti') { for (let i = 0; i < 14; i++) F.at(.3 + i * .2, () => F.ring(V3(0, 700, 0), 420 - i * 27, 60 * k, i % 2 ? 'cyan' : 'blue', i * .22)); F.at(3.3, () => { const p = V3(0, 700, 0); F.ball(p, 620, 480 * k, 'cyan', { bright: 3.5, inner: 'blue', trail: .5, life: 3.4 }); }); F.at(3.9, () => F.willow(V3(0, 760, 0), 700, 800 * k)); for (let i = 0; i < 8; i++) F.at(4 + i * .28, () => F.ball(V3((i % 2 ? 1 : -1) * (260 + i * 60), 560 + i % 3 * 150, 0), 200, 120 * k, i % 2 ? 'gold' : 'cyan', { inner: 'white' })); }
     if (id === 'giant') { F.at(.9, () => F.willow(V3(0, 800, 0), 620, 950 * k)); F.at(2.6, () => { F.ball(V3(-420, 700, 0), 280, 260 * k, 'red', { inner: 'white' }); F.ball(V3(420, 700, 0), 280, 260 * k, 'red', { inner: 'white' }); }); F.at(4, () => F.willow(V3(0, 860, 0), 700, 1100 * k, 'orange')); }
     if (id === 'chain') for (let i = 0; i < 34; i++) F.at(.8 + i * .13, () => { const a = i / 33, p = V3(lerp(-760, 760, i < 17 ? a * 2 : 2 - a * 2), 900 - 480 * Math.sin(a * 6.283) ** 2 - (i % 2) * 60, 0); F.crackle(p, 95, 34 * k, i % 3 ? 'white' : 'gold'); F.ball(p, 105, 44 * k, i % 2 ? 'red' : 'gold', { life: 1.3 }); });
     if (id === 'swarm') for (let i = 0; i < 26; i++) F.at(.5 + i * .17, () => F.rise(V3((r() - .5) * 1500, 20, 0), V3((r() - .5) * 1500, 420 + r() * 560, 0), .95, 'gold', p => F.ball(p, 130 + r() * 90, 90 * k, PARTY[i % 8], { inner: 'white' })));
     if (id === 'triangle') for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) F.at(.8 + j * 1.25 + i * .22, () => { const p = V3((i - 1) * 440, 620 + (i === 1 ? 210 : 0) + j * 20, 0), c = ['cyan', 'pink', 'gold', 'green'][(i + j) % 4]; F.ring(p, 200, 96 * k, c, 0, 3); F.ring(p, 95, 54 * k, 'white', 0, 3, Math.PI); });
     if (id === 'mini') for (let i = 0; i < 62; i++) F.at(.6 + i * .075, () => { const p = V3((r() - .5) * 1300, 330 + r() * 640, (r() - .5) * 200); F.crackle(p, 80 + r() * 60, 42 * k, i % 4 ? 'white' : 'gold'); });
   }
+  // words written with sparks, x and y are the middle, w is how wide the canvas of 420 x 150 is drawn
+  words(text, x0, y0, w, top, low, font = '900 150px Impact,"Arial Black",sans-serif') {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 420; c.height = 150; g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 210, 82);
+    const d = g.getImageData(0, 0, 420, 150).data, step = this.low ? 6 : 4, pts = []; for (let y = 0; y < 150; y += step) for (let x = 0; x < 420; x += step) if (d[(y * 420 + x) * 4 + 3] > 128) pts.push([x0 + (x / 420 - .5) * w, y0 + (75 - y) / 420 * w, 0, y < 75 ? top : low]);
+    return pts;
+  }
   year(aspect) {
-    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 420; c.height = 150; g.font = '900 150px Impact,"Arial Black",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('2027', 210, 82);
-    const d = g.getImageData(0, 0, 420, 150).data, w = Math.min(1300, 1650 * aspect), step = this.low ? 6 : 4, pts = []; for (let y = 0; y < 150; y += step) for (let x = 0; x < 420; x += step) if (d[(y * 420 + x) * 4 + 3] > 128) pts.push([(x / 420 - .5) * w * 1.2, 640 + (75 - y) / 420 * w * 1.2, 0, y < 75 ? 'gold' : 'orange']);
+    const pts = this.words('2027', 0, 640, Math.min(1300, 1650 * aspect) * 1.2, 'gold', 'orange');
     this.fw.rise(V3(0, 20, 0), V3(0, 640, 0), 1, 'gold', p => { this.fw.picture(p, pts, 'gold', 7.5); this.fw.crackle(p, 420, 120 * (this.low ? .5 : 1)); });
   }
   random(aspect, at) {
