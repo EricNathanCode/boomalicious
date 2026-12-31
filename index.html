@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BOOMALICIOUS: the online paputok</title>
+<meta name="description" content="Pick a missile. Aim anywhere on the map. Press the red button. An intercontinental ballistic paputok for New Year 2027.">
+<meta property="og:title" content="BOOMALICIOUS: the online paputok">
+<meta property="og:description" content="Pick a missile. Aim anywhere on the map. Press the red button.">
+<meta property="og:image" content="https://ericnathancode.github.io/boomalicious/art/share.jpg">
+<meta name="theme-color" content="#050605">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%23d9a514'/><circle cx='16' cy='16' r='10' fill='%23c8160a' stroke='%23111' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="load">
+<canvas id="c" aria-label="Missile control room with a world map, a missile picker and a rocket camera"></canvas>
+<div id="hots">
+  <button class="hot" data-spot="map" aria-label="World map. Click anywhere to aim, or use the arrow keys."></button><button class="hot" data-spot="tprev" aria-label="Previous country"></button><button class="hot" data-spot="tnext" aria-label="Next country"></button>
+  <button class="hot" data-spot="prev" aria-label="Previous missile"></button><button class="hot" data-spot="next" aria-label="Next missile"></button>
+  <button class="hot round" data-spot="launch" aria-label="Launch"></button>
+  <button class="hot" data-spot="sound" aria-label="Mute sound" aria-pressed="false"></button><button class="hot" data-spot="full" aria-label="Full screen rocket camera"></button>
+</div>
+<main id="intro">
+  <h1>BOOMALICIOUS</h1>
+  <p>The intercontinental ballistic paputok. Pick a missile, aim anywhere on the map, press the red button.</p>
+  <button id="start" class="plate" disabled>LOADING</button>
+  <p class="small" id="msg">Loud, with one bright flash. All missiles are filled with fireworks only.</p>
+</main>
+<p id="tip">Click anywhere on the map to aim. Pick a missile. Press the red button.</p>
+<nav id="tabs" aria-label="Screens"><button data-focus="map">TARGET</button><button data-focus="missile">MISSILE + LAUNCH</button><button data-focus="cam">CAMERA</button></nav>
+<button id="skip" class="mini">SKIP</button>
+<button id="mute" class="mini" aria-pressed="false">SOUND ON</button>
+<section id="done"><h2></h2><p></p><button id="again" class="plate">FIRE ANOTHER ONE</button></section>
+<div id="live" aria-live="polite"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

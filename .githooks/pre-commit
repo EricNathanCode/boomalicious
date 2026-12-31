@@ -1,0 +1,78 @@
+#!/bin/sh
+# ===== Vault safety scan =====
+# Runs automatically before every commit.
+#   1. Backs up the global brain (~/.claude) into the vault
+#   2. Unstages temp/junk files (they stay on disk, just not in the repo)
+#   3. BLOCKS the commit if a staged file is over 50 MB
+#   4. BLOCKS the commit if a secret file or API key is staged
+# Fix what it reports, then commit again.
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+MAX_MB=50
+fail=0
+red() { printf '\033[31m%s\033[0m\n' "$1"; }
+
+# --- 1. Back up the global brain ---
+SRC="$HOME/.claude"
+DEST="Prompt Master/Setup"
+if [ -f "$SRC/CLAUDE.md" ] && [ -d "$DEST" ]; then  # brain backup only runs in the vault, never in project repos
+  mkdir -p "$DEST/agents"
+  cp "$SRC/CLAUDE.md" "$DEST/global-CLAUDE.md"
+  cp "$SRC"/agents/*.md "$DEST/agents/" 2>/dev/null
+  git add -- "$DEST"
+fi
+
+# --- 2. Unstage temp/junk ---
+junk=0
+while IFS= read -r -d '' f; do
+  base=${f##*/}
+  case "$f" in
+    */node_modules/*|node_modules/*|*/__pycache__/*|__pycache__/*|.trash/*|*/.trash/*|*/.venv/*|.obsidian/workspace*.json|*/.obsidian/workspace*.json) is_junk=1 ;;
+    *) case "$base" in
+         Thumbs.db|desktop.ini|.DS_Store|'~$'*|*.tmp|*.temp|*.bak|*.swp|*~|*.log|*.pyc) is_junk=1 ;;
+         *) is_junk=0 ;;
+       esac ;;
+  esac
+  if [ "$is_junk" = 1 ]; then
+    git rm --cached -q -- "$f" && echo "  removed temp file from commit: $f"
+    junk=$((junk+1))
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACM)
+
+# --- 3. Big files ---
+while IFS= read -r -d '' f; do
+  size=$(git cat-file -s ":$f" 2>/dev/null) || continue
+  if [ "$size" -gt $((MAX_MB*1024*1024)) ]; then
+    red "  BLOCKED big file ($((size/1024/1024)) MB): $f"
+    fail=1
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACM)
+
+# --- 4. Secrets: file names ---
+while IFS= read -r -d '' f; do
+  base=${f##*/}
+  case "$base" in
+    .env|.env.*|*.pem|*.key|*.p12|*.pfx|id_rsa*|id_ed25519*)
+      red "  BLOCKED secret file: $f"; fail=1 ;;
+  esac
+done < <(git diff --cached --name-only -z --diff-filter=ACM)
+
+# --- 4. Secrets: API keys inside files ---
+KEYS='(sk-ant-[A-Za-z0-9_-]{20}|sk-(proj-)?[A-Za-z0-9]{32}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{20}|sk_live_[A-Za-z0-9]{20}|rk_live_[A-Za-z0-9]{20}|shpat_[a-f0-9]{32}|-----BEGIN [A-Z ]*PRIVATE KEY)'
+hits=$(git grep --cached -I -l -E "$KEYS" -- ':!.githooks' 2>/dev/null)
+if [ -n "$hits" ]; then
+  while IFS= read -r f; do red "  BLOCKED possible API key/private key in: $f"; done <<< "$hits"
+  fail=1
+fi
+
+if [ "$fail" = 1 ]; then
+  echo
+  red "Safety scan FAILED. Nothing was committed."
+  echo "Fix: API key -> move it into a .env file (it's ignored). Secret file -> unstage it: git rm --cached <file>."
+  echo "     Big file -> add it (or its type) to .gitignore, then: git rm --cached <file>."
+  exit 1
+fi
+
+[ "$junk" -gt 0 ] && echo "  ($junk temp file(s) left out of the commit)"
+echo "Safety scan passed."
+exit 0
