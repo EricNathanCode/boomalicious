@@ -77,12 +77,15 @@ addEventListener('keydown', e => { if (S.mode !== 'room' || e.target.closest?.('
 let W, H, aspect, turned;
 // phones always play sideways: held upright, the whole page is turned a quarter
 const at = e => turned ? [e.clientY, H - e.clientX] : [e.clientX, e.clientY];
-function size() { W = innerWidth; H = innerHeight; if (turned = touch && H > W) [W, H] = [H, W]; document.body.style.cssText = turned ? `width:${W}px;height:${H}px;transform:translateX(${H}px) rotate(90deg)` : ''; aspect = W / H; const d = Math.min(devicePixelRatio || 1, 2); R.setPixelRatio(d); R.setSize(W, H, false); const q = Math.min(d, low ? 1.5 : 1.75) * scale; main.setSize(W * q, H * q); view(1); }
+function size() { W = innerWidth || 1280; H = innerHeight || 720;   // a page opened out of sight has no size yet
+  if (turned = touch && H > W) [W, H] = [H, W]; document.body.style.cssText = turned ? `width:${W}px;height:${H}px;transform:translateX(${H}px) rotate(90deg)` : ''; aspect = W / H; const d = Math.min(devicePixelRatio || 1, 2); R.setPixelRatio(d); R.setSize(W, H, false); const q = Math.min(d, low ? 1.5 : 1.75) * scale; main.setSize(W * q, H * q); view(1); }
 const IA = 16 / 9; let zoom = 0;
 function view(k) {
   const v = room.view, tall = aspect < 1.05; let w, h, x = .5, y = .5;
   if (tall) { const b = room.box(S.mode === 'intro' ? 'missile' : S.focus); x = b.x + b.w / 2; w = S.mode === 'intro' ? .5 : Math.max(b.w * 1.07, .25); h = w * IA / aspect; y = h > 1 ? .5 : clamp(.6, h / 2, 1 - h / 2); if (S.mode === 'intro') { h = 1; w = aspect / IA; } }
-  else if (aspect > IA) { w = clamp(.92 * aspect / IA, 1, 1.15); h = w * IA / aspect; y = Math.max(.5, .98 - h / 2); }     // wide screens keep the sign and the panels, with dark edges left and right else { w = Math.max(aspect / IA, .93); h = w * IA / aspect; }
+  // wide screens keep the sign and the panels, with dark edges left and right
+  else if (aspect > IA) { w = clamp(.92 * aspect / IA, 1, 1.15); h = w * IA / aspect; y = Math.max(.5, .98 - h / 2); }
+  else { w = Math.max(aspect / IA, .93); h = w * IA / aspect; }
   if (zoom > 0) { const b = room.box('cam'), z = smooth(0, 1, zoom), zh = Math.min(b.h * .8, b.w * .84 * IA / aspect), zw = zh * aspect / IA; const l = (a, c) => lerp(a, c, z); x = l(x, b.x + b.w / 2); y = l(y, b.y + b.h * .48); w = l(w, zw); h = l(h, zh); }
   v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.w += (w - v.w) * k; v.h += (h - v.h) * k;
   const put = (b, x0, y0, x1, y1, min) => { const [a, c] = room.toPage(x0, y0, W, H), [d, e] = room.toPage(x1, y1, W, H), bw = Math.max(d - a, min), bh = Math.max(e - c, min); b.style.cssText = `left:${(a + d - bw) / 2}px;top:${(c + e - bh) / 2}px;width:${bw}px;height:${bh}px`; };
