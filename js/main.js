@@ -1,6 +1,6 @@
 import * as T from '../lib/three.module.min.js';
 import { Pipe, Room, V3, clamp, smooth, lerp } from './gfx.js';
-import { HOME, MISSILES, PLACES, target } from './data.js';
+import { HOME, MISSILES, PLACES, SKY, target } from './data.js';
 import { missile } from './missiles.js';
 import { Silo, IGNITE, LIFT, SILO_END } from './silo.js';
 import { Flight, FLIGHT, path } from './flight.js';
@@ -8,7 +8,7 @@ import { City, HIT, BURST, YEAR, DIVE } from './city.js';
 import * as snd from './sound.js';
 
 const $ = s => document.querySelector(s), canvas = $('#c'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const low = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+const touch = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent), low = touch || innerWidth < 700;
 let R; try { R = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('#msg').textContent = 'This firecracker needs WebGL. Please open it in a newer browser.'; throw e; }
 R.autoClear = false; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NoToneMapping;
 
@@ -63,7 +63,7 @@ function pick(d) { if (S.mode !== 'room') return; S.m = (S.m + d + MISSILES.leng
 function setMissile() { if (model) show.remove(model); const m = MISSILES[S.m]; show.add(model = missile(m, img.metal)); const k = 3.9 / Math.max(m.len, 12); model.scale.setScalar(k); model.position.set(-1.12, -m.len * k / 2 - .22, 0); showCam.position.set(0, 0, 13); drawInfo(); silo.start(m); }
 function aim(lat, lon) { if (S.mode !== 'room') return; S.c = target(clamp(lat, -56, 80), ((lon + 540) % 360) - 180); tick1(); live('Target ' + S.c.label); drawMap(); }
 let stop = 2; const visit = d => { stop = (stop + d + PLACES.length) % PLACES.length || (d > 0 ? 1 : PLACES.length - 1); aim(PLACES[stop].lat, PLACES[stop].lon); };
-function aimAt(e) { if (!e.detail) return visit(1); const v = room.view, p = V3((e.clientX / W - .5) * v.w + v.x, (e.clientY / H - .5) * v.h + v.y, 1).applyMatrix3(room.u.hMap.value); let x = p.x / p.z, y = p.y / p.z; const a = x - .5, b = y - .5, k = (a * a + b * b) * .045; x += a * k; y += b * k; if (x > 0 && x < 1 && y > 0 && y < 1) aim(84 - y * 142, x * 360 - 169); }
+function aimAt(e) { if (!e.detail) return visit(1); const v = room.view, [ex, ey] = at(e), p = V3((ex / W - .5) * v.w + v.x, (ey / H - .5) * v.h + v.y, 1).applyMatrix3(room.u.hMap.value); let x = p.x / p.z, y = p.y / p.z; const a = x - .5, b = y - .5, k = (a * a + b * b) * .045; x += a * k; y += b * k; if (x > 0 && x < 1 && y > 0 && y < 1) aim(84 - y * 142, x * 360 - 169); }
 const tick1 = () => snd.play('click', { gain: .7, dur: .5 }), live = s => $('#live').textContent = s;
 
 // ---- page buttons that sit on top of the picture ----
@@ -74,16 +74,19 @@ for (const b of document.querySelectorAll('[data-focus]')) b.onclick = () => { S
 const tabs = () => { for (const b of document.querySelectorAll('[data-focus]')) b.setAttribute('aria-pressed', b.dataset.focus === S.focus); };
 addEventListener('keydown', e => { if (S.mode !== 'room' || e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ')) return; const k = { ArrowLeft: () => aim(S.c.lat, S.c.lon - 6), ArrowRight: () => aim(S.c.lat, S.c.lon + 6), ArrowUp: () => aim(S.c.lat + 5, S.c.lon), ArrowDown: () => aim(S.c.lat - 5, S.c.lon), '[': () => pick(-1), ']': () => pick(1), ' ': fire, Enter: fire }[e.key]; if (k) { e.preventDefault(); k(); } });
 
-let W, H, aspect;
-function size() { W = innerWidth; H = innerHeight; aspect = W / H; const d = Math.min(devicePixelRatio || 1, 2); R.setPixelRatio(d); R.setSize(W, H, false); const q = Math.min(d, low ? 1.5 : 1.75) * scale; main.setSize(W * q, H * q); view(1); }
+let W, H, aspect, turned;
+// phones always play sideways: held upright, the whole page is turned a quarter
+const at = e => turned ? [e.clientY, H - e.clientX] : [e.clientX, e.clientY];
+function size() { W = innerWidth; H = innerHeight; if (turned = touch && H > W) [W, H] = [H, W]; document.body.style.cssText = turned ? `width:${W}px;height:${H}px;transform:translateX(${H}px) rotate(90deg)` : ''; aspect = W / H; const d = Math.min(devicePixelRatio || 1, 2); R.setPixelRatio(d); R.setSize(W, H, false); const q = Math.min(d, low ? 1.5 : 1.75) * scale; main.setSize(W * q, H * q); view(1); }
 const IA = 16 / 9; let zoom = 0;
 function view(k) {
   const v = room.view, tall = aspect < 1.05; let w, h, x = .5, y = .5;
   if (tall) { const b = room.box(S.mode === 'intro' ? 'missile' : S.focus); x = b.x + b.w / 2; w = S.mode === 'intro' ? .5 : Math.max(b.w * 1.07, .25); h = w * IA / aspect; y = h > 1 ? .5 : clamp(.6, h / 2, 1 - h / 2); if (S.mode === 'intro') { h = 1; w = aspect / IA; } }
-  else if (aspect > IA) { w = 1; h = IA / aspect; y = Math.max(.5, .93 - h / 2); } else { w = Math.max(aspect / IA, .93); h = w * IA / aspect; }
+  else if (aspect > IA) { w = clamp(.92 * aspect / IA, 1, 1.15); h = w * IA / aspect; y = Math.max(.5, .98 - h / 2); }     // wide screens keep the sign and the panels, with dark edges left and right else { w = Math.max(aspect / IA, .93); h = w * IA / aspect; }
   if (zoom > 0) { const b = room.box('cam'), z = smooth(0, 1, zoom), zh = Math.min(b.h * .8, b.w * .84 * IA / aspect), zw = zh * aspect / IA; const l = (a, c) => lerp(a, c, z); x = l(x, b.x + b.w / 2); y = l(y, b.y + b.h * .48); w = l(w, zw); h = l(h, zh); }
   v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.w += (w - v.w) * k; v.h += (h - v.h) * k;
   const put = (b, x0, y0, x1, y1, min) => { const [a, c] = room.toPage(x0, y0, W, H), [d, e] = room.toPage(x1, y1, W, H), bw = Math.max(d - a, min), bh = Math.max(e - c, min); b.style.cssText = `left:${(a + d - bw) / 2}px;top:${(c + e - bh) / 2}px;width:${bw}px;height:${bh}px`; };
+  { const y = room.toPage(.5, .687, W, H)[1]; $('#tip').style.cssText = `top:${y}px;font-size:${clamp(.036 / v.h * H, 13, 18)}px`; }     // on the bare strip between the screens and the buttons
   for (const n in hot) { const b = room.box(n); put(hot[n], b.x, b.y, b.x + b.w, b.y + b.h, low ? 44 : 28); }
 }
 addEventListener('resize', size);
@@ -91,7 +94,7 @@ addEventListener('resize', size);
 // ---- story ----
 const later = []; const after = (s, f) => later.push([s, f]); let alarm, roar;
 function go(mode) {
-  S.mode = mode; S.t = 0; later.length = 0; document.body.dataset.mode = mode; const m = MISSILES[S.m], c = S.c;
+  snd.room(mode === 'room' || mode === 'alarm' || mode === 'flight'); S.mode = mode; S.t = 0; later.length = 0; document.body.dataset.mode = mode; const m = MISSILES[S.m], c = S.c;
   if (mode === 'room') { zoom = 0; S.full = false; S.war = []; snd.hush(); room.u.alarmOn.value = 0; silo.start(m); S.focus = 'map'; tabs(); live('Pick a target, pick a missile, press the red button.'); }
   if (mode === 'alarm') { snd.play('switch', { gain: 1, dur: 1 }); alarm = snd.play('alarm', { loop: true, gain: .5, fade: .2 }); live(`${m.name} launching`); }
   if (mode === 'silo') { silo.start(m); alarm?.stop(1.5); snd.play('count', { gain: 1.3 }); alarm = snd.play('alarm', { loop: true, gain: .14, low: 900 }); after(IGNITE, () => { alarm?.stop(1); snd.play('sindi', { gain: 1.7 }); roar = snd.play('rocket', { loop: true, gain: 1.1, rate: .8, fade: .25 }); snd.play('rocket', { gain: 1, rate: .45 }); snd.play('far', { gain: .8, rate: .5 }); }); after(SILO_END - 1.5, () => roar?.stop(3)); }
@@ -106,15 +109,17 @@ function go(mode) {
     after(HIT + .45, () => { snd.play('far', { gain: 1.6, rate: .32 }); snd.play('bang1', { gain: 1.3, rate: .22 }); snd.play('rocket', { gain: .9, rate: .3, low: 300, dur: 3.9 }); });
     after(BURST - .1, () => { snd.play('bang1', { gain: 1.2, rate: .5 }); snd.play('finale', { gain: 1 }); }); after(BURST + 33, () => snd.play('finale', { gain: .8, fade: 2 }));
     city.fw.boom = (o, p) => { if (city.t < BURST + .5) return; const n = performance.now(); if (n - S.count < 70) return; S.count = n; snd.play(Math.random() < .5 ? 'bang1' : 'bang2', { gain: Math.min(.5, .12 + p * .008), rate: .45 + Math.random() * .5, at: .15 + Math.random() * .2 }); };
-    after(YEAR + 1.4, () => { $('#done h2').textContent = `Happy New Year, ${c.wish}!`; $('#done p').textContent = `${c.joke} 0 people hurt. Tap the sky for more.`; document.body.classList.add('end'); live($('#done h2').textContent); });
+    after(YEAR + 1.4, () => { $('#done h2').textContent = `Happy New Year, ${c.wish}!`; $('#done p').textContent = '0 people hurt. Tap the sky for more fireworks.'; tell([c.joke, ...SKY.map(s => [Math.random(), s]).sort((a, b) => a[0] - b[0]).map(x => x[1])], 0); document.body.classList.add('end'); live($('#done h2').textContent); });
   }
   document.body.classList.toggle('end', false);
 }
+// one joke at a time, glowing in the sky above the fireworks
+function tell(jokes, i) { const o = $('#joke'); o.textContent = jokes[i % jokes.length]; o.style.setProperty('--glow', ['#ff4b3e', '#ffc22e', '#3ae07c', '#3aa8ff', '#ff5fd2'][i % 5]); o.getAnimations().forEach(a => { a.cancel(); a.play(); }); after(S.t + 6.5, () => tell(jokes, i + 1)); }
 function fire() { if (S.mode === 'room') go('alarm'); }
 $('#skip').onclick = () => go({ alarm: 'silo', silo: 'flight', flight: 'dive', dive: 'city' }[S.mode] || 'room');
 $('#again').onclick = () => go('room');
-canvas.addEventListener('pointerdown', e => { if (S.mode !== 'city' || city.t < BURST + 1) return; const p = V3(e.clientX / W * 2 - 1, 1 - e.clientY / H * 2, .5).unproject(city.camera), o = city.camera.position, d = p.sub(o).normalize(), k = -o.z / d.z; city.random(aspect, V3(o.x + d.x * k, Math.max(150, o.y + d.y * k), 0)); });
-$('#start').onclick = async () => { $('#start').disabled = true; $('#start').textContent = 'POWERING UP'; await snd.load(); S.bootAt = clock; snd.play('switch', { gain: 1 }); go('room'); hot.launch.focus({ preventScroll: true }); };
+canvas.addEventListener('pointerdown', e => { if (S.mode !== 'city' || city.t < BURST + 1) return; const [ex, ey] = at(e), p = V3(ex / W * 2 - 1, 1 - ey / H * 2, .5).unproject(city.camera), o = city.camera.position, d = p.sub(o).normalize(), k = -o.z / d.z; city.random(aspect, V3(o.x + d.x * k, Math.max(150, o.y + d.y * k), 0)); });
+$('#start').onclick = async () => { $('#start').disabled = true; $('#start').textContent = 'POWERING UP'; snd.wake(); if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation.lock('landscape')).catch(() => {}); await snd.load(); S.bootAt = clock; snd.play('switch', { gain: 1 }); go('room'); hot.launch.focus({ preventScroll: true }); };
 
 // ---- every frame ----
 let frame = 0;
@@ -144,4 +149,5 @@ function tick(dt) {
   main.render(R, L, null);
 }
 let last = 0; function loop(n) { const dt = Math.min(.25, (n - last) / 1000 || .016); last = n; if (!window.__hold) { tick(dt); slow = document.hidden || dt > .12 ? slow : dt > .036 ? slow + 1 : Math.max(0, slow - 2); if (slow > 60 && scale > .65) { scale *= .8; slow = 0; size(); } } requestAnimationFrame(loop); }
+snd.load(); snd.wake(); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, snd.wake, { passive: true });
 setMissile(); size(); drawMap(); drawClock(); tabs(); document.body.dataset.mode = 'intro'; $('#start').disabled = false; $('#start').textContent = 'ENTER THE SILO'; window.__ge = { S, go, tick, city, silo, flight, room, R }; requestAnimationFrame(loop);

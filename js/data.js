@@ -9,6 +9,11 @@ export const MISSILES = [
 // The planet, its countries and their names are invented too (src/planet.py).
 export const { places: PLACES, grid } = await fetch('art/places.json').then(r => r.json());
 export const HOME = PLACES[0];
+// Jokes for the sky
+export const SKY = [
+  'Mikus mikus ni insan', 'Ay, nakatulog', 'Boombaclat!', '1, 2, 3, kanya-kanya na!', 'Madaling madali, sa panting may igit', 'Nasaan ang sabaw?', 'Hope, love, joy', 'Okay na \'to',
+  'Bagay naman kayo eh, 4 signs', 'Kaya mo naman pala eh, pero bakit pagdating sa akin, hirap na hirap ka?', 'You gotta chai chai chai chai again, yeah', 'Ito pala, kapatid ni Wolverine',
+];
 const nice = s => s.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase()).replace('Otw', 'OTW');
 // A target is any point on the map. The skyline is invented from the point.
 export function target(lat, lon) {

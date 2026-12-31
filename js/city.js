@@ -31,10 +31,10 @@ export class City {
   build(c) {
     if (this.city === c) return; this.city = c; if (this.blocks) { const o = this.blocks; this.scene.remove(o); o.geometry?.dispose(); }
     const R = rng(c.seed), P = [], S = [], hubs = Array.from({ length: 5 }, () => [(R() - .5) * 2600, (R() - .7) * 1200, .4 + R() * .6]); hubs[0] = [150, -100, 1];
-    for (let i = -26; i < 26; i++) for (let j = -26; j < 7; j++) {
-      const cx = (i + .5) * 95, cz = (j + .5) * 95; if (R() < .05 + smooth(1500, 2650, Math.hypot(cx, cz * 1.15))) continue;
+    for (let i = -58; i < 58; i++) for (let j = -50; j < 7; j++) {   // wide enough to fill the rocket camera
+      const cx = (i + .5) * 95, cz = (j + .5) * 95; const far = Math.hypot(cx, cz * 1.15) > 2300; if (R() < (far ? .1 : .05)) continue;
       let k = 0; for (const h of hubs) k = Math.max(k, h[2] * Math.exp(-((cx - h[0]) ** 2 + (cz - h[1]) ** 2) / 260000));
-      const n = R() < .45 ? 1 : 2; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const w = 74 / n * (.62 + R() * .33), d = 74 / n * (.62 + R() * .33), h = Math.max(9, c.low * (.5 + R()) + c.tall * k * R() ** 1.9 * 1.15); P.push(cx + (a - (n - 1) / 2) * 38, 0, cz + (b - (n - 1) / 2) * 38, R()); S.push(w, h, d, R()); if (h > 120 && R() < .6) { P.push(P.at(-4), 0, P.at(-2), R()); S.push(w * .6, h * (1.08 + R() * .16), d * .6, R()); } }
+      const n = R() < .45 || far && this.low ? 1 : 2; for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const w = 74 / n * (.62 + R() * .33), d = 74 / n * (.62 + R() * .33), h = Math.max(9, c.low * (.5 + R()) + c.tall * k * R() ** 1.9 * 1.15); P.push(cx + (a - (n - 1) / 2) * 38, 0, cz + (b - (n - 1) / 2) * 38, R()); S.push(w, h, d, R()); if (h > 120 && R() < .6) { P.push(P.at(-4), 0, P.at(-2), R()); S.push(w * .6, h * (1.08 + R() * .16), d * .6, R()); } }
     }
     const g = new T.InstancedBufferGeometry(); g.index = this.box.index; g.setAttribute('position', this.box.attributes.position); g.setAttribute('normal', this.box.attributes.normal);
     g.setAttribute('ip', new T.InstancedBufferAttribute(new Float32Array(P), 4)); g.setAttribute('is', new T.InstancedBufferAttribute(new Float32Array(S), 4)); g.instanceCount = P.length / 4;
@@ -46,9 +46,9 @@ export class City {
         if(n.y<.5){ vec2 w = vec2(abs(n.x)>.5?q.z:q.x,q.y)/vec2(id.y>.7?6.:3.4,3.7); vec2 cell = floor(w), f = fract(w); float fw = max(fwidth(w.x),fwidth(w.y)); float many = .16+.42*id.x;
           float l = step(hs(cell+id*91.),many)*step(.14,f.x)*step(f.x,.82)*step(.25,f.y)*step(f.y,.8); l = mix(l,many*.4*(.55+.9*hs(floor(cell/3.)+id*37.)),smoothstep(.35,1.1,fw));
           vec3 tone = mix(vec3(1.,.6,.28),vec3(.75,.88,1.),step(.7,hs(id*7.+floor(cell.y/6.)))); c += tone*l*1.15*on(p)*(.6+.8*id.y);
-          c += vec3(1.,.5,.2)*.10*exp(-q.y/14.)*on(p); }
+          c += vec3(1.,.5,.2)*.10*exp(-max(q.y,0.)/14.)*on(p); }
         else { c += vec3(1.,.04,.02)*step(110.,H)*smoothstep(2.4,.8,length(q.xz))*4.*(.6+.4*sin(t*3.+id.x*40.))*on(p); }
-        c += vec3(1.,.25,.04)*step(length(p.xz),min(wave,430.))*(1.-back)*hs(floor(q.xy*.2)+id)*.35*exp(-q.y/30.);
+        c += vec3(1.,.25,.04)*step(length(p.xz),min(wave,430.))*(1.-back)*hs(floor(q.xy*.2)+id)*.35*exp(-max(q.y,0.)/30.);
         c = mix(c,vec3(.02,.013,.01),1.-exp(-length(cameraPosition-p)*.00012)); gl_FragColor = vec4(c,1.); }` })); this.blocks.frustumCulled = false; this.scene.add(this.blocks);
     if (!this.lamps) { this.scene.add(this.hemi = new T.HemisphereLight(0x8090b0, 0xffb060, 1.4)); this.lamp = new T.PointLight(0xffffff, 0, 0, 1); this.scene.add(this.lamp); this.lamps = 1; }
   }
@@ -56,7 +56,7 @@ export class City {
     for (let i = 0; i < 16; i++) this.fw.at(HIT + .3 + i * .33, () => { const a = Math.random() * 6.283, h = 170 + 420 * (1 - Math.exp(-i * .33 / 3)); this.fw.ball(V3(Math.cos(a) * (180 + i * 14), h + Math.sin(a) * 150, 260), 150 + Math.random() * 120, this.low ? 45 : 90, PARTY[i % 8], { inner: 'white', trail: .3 }); }); }
   // falling towards the city, k from 0 to 1
   dive(k, aspect) {
-    const C = this.camera, e = k * k * (.55 + .45 * k), h = lerp(6200, 70, e); C.fov = 58; C.aspect = aspect; C.position.set(-260 * (1 - e) + Math.sin(k * 31) * 1.5, h, lerp(3300, 120, e)); C.up.set(0, 1, 0); C.lookAt(0, 0, lerp(-300, -60, e)); C.rotateZ(.25 * (1 - k)); C.updateProjectionMatrix(); this.h = h; this.u.t.value += .016;
+    const C = this.camera, e = k * k * (.55 + .45 * k), h = lerp(1750, 70, e); C.fov = 58; C.aspect = aspect; C.position.set(-260 * (1 - e) + Math.sin(k * 31) * 1.5, h, lerp(480, 120, e)); C.up.set(0, 1, 0); C.lookAt(0, 0, lerp(-520, -60, e)); C.rotateZ(.25 * (1 - k)); C.updateProjectionMatrix(); this.h = h; this.u.t.value += .016; this.fw.step(0);   // sends the cleared sky, or the last show would still hang there
     return [[this.scene, C]];
   }
   step(dt, aspect) {

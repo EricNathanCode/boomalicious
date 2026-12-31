@@ -214,9 +214,9 @@ def monitor(name, w, h, loc, yaw, label):
     return e
 
 MZ = 1.47
-monitor('map', 1.34, .84, (-1.16, .18, MZ), math.radians(17), 'WORLD TARGET BOARD')
+monitor('map', 1.34, .84, (-1.27, .16, MZ), math.radians(17), 'WORLD TARGET BOARD')
 monitor('missile', .74, .84, (0, .36, MZ), 0, 'MISSILE SELECT')
-monitor('cam', 1.34, .84, (1.16, .18, MZ), math.radians(-17), 'MISSILE CAMERA')
+monitor('cam', 1.34, .84, (1.27, .16, MZ), math.radians(-17), 'MISSILE CAMERA')
 
 # ---------- desk ----------
 TILT = math.radians(24)
@@ -224,7 +224,7 @@ desk = empty((0, -.42, .70), (TILT, 0, 0))            # local xy is the desk top
 box((4.6, .86, .06), (0, 0, -.03), DESK, parent=desk, bev=.02)
 box((4.6, .06, .9), (0, -.84, .08), DESK, bev=.02)
 box((4.8, .34, .5), (0, .1, .7), DARK, bev=.03)
-for x in (-.98, .98): box((.012, .84, .004), (x, 0, .001), BAKE, parent=desk, bev=0)
+for x in (-1.56, 1.56): box((.012, .84, .004), (x, 0, .001), BAKE, parent=desk, bev=0)
 
 def panel(x, y, w, h, title=None):
     box((w, h, .014), (x, y, .007), DARK, parent=desk, bev=.006)
@@ -278,19 +278,19 @@ box((.05, .022, .001), (0, .055, .0014), CREAM, (0, 0, .1), 0, note)
 
 # left: target panel, right: camera panel
 def side(sx, title, names, labels):
-    cx = sx * 1.42
-    panel(cx, 0, .84, .74, None)
+    cx = sx * .97                                          # right next to the launch panel
+    panel(cx, 0, 1.08, .74, None)
     text(title, .046, (cx, .25, .0155), WHITEP, (0, 0, 0), parent=desk)
-    key(names[0], cx - .29, .25, labels[0], .13, .11); key(names[1], cx + .29, .25, labels[1], .13, .11)
+    key(names[0], cx - .4, .25, labels[0], .13, .11); key(names[1], cx + .4, .25, labels[1], .13, .11)
     for r in range(2):
-        for i in range(10):
-            lamp(cx - .335 + i * .0745, .13 - r * .16, random.choice([GREEN, GREEN, OFFL, AMBER, OFFL, REDL]))
-            toggle(cx - .335 + i * .0745, .065 - r * .16, random.random() > .35)
-    for i in range(4): gauge(cx - .29 + i * .193, -.24, .062, ['VOLT', 'AMP', 'TEMP', 'KPA'][i], random.uniform(.25, .8))
+        for i in range(13):
+            lamp(cx - .45 + i * .075, .13 - r * .16, random.choice([GREEN, GREEN, OFFL, AMBER, OFFL, REDL]))
+            toggle(cx - .45 + i * .075, .065 - r * .16, random.random() > .35)
+    for i in range(5): gauge(cx - .4 + i * .2, -.24, .062, ['VOLT', 'AMP', 'TEMP', 'KPA', 'RPM'][i], random.uniform(.25, .8))
 side(-1, 'SELECT TARGET', ('tprev', 'tnext'), ('<', '>'))
 side(1, 'CAMERA', ('sound', 'full'), ('SND', 'FULL'))
 # coffee mug, half in the light
-lathe([(0, 0), (.04, 0), (.042, .1), (.038, .1), (.036, .012), (0, .012)], (.93, .0, .012), CREAM, parent=desk)
+lathe([(0, 0), (.04, 0), (.042, .1), (.038, .1), (.036, .012), (0, .012)], (1.72, .1, .012), CREAM, parent=desk)
 
 # ---------- room behind ----------
 Y = 4.4
