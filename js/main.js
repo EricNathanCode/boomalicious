@@ -8,8 +8,10 @@ import { City, HIT, BURST, YEAR, DIVE } from './city.js';
 import * as snd from './sound.js';
 
 const $ = s => document.querySelector(s), canvas = $('#c'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const touch = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent), low = touch || innerWidth < 700;
+const touch = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad/.test(navigator.userAgent);
 let R; try { R = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch (e) { $('#msg').textContent = 'This firecracker needs WebGL. Please open it in a newer browser.'; throw e; }
+// soft: the browser draws with the processor, because its graphics acceleration is off or missing
+const gpu = R.getContext(), info3d = gpu.getExtension('WEBGL_debug_renderer_info'), soft = /basic render|swiftshader|llvmpipe|software|warp/i.test(gpu.getParameter(info3d ? info3d.UNMASKED_RENDERER_WEBGL : gpu.RENDERER)), low = touch || innerWidth < 700 || soft;
 R.autoClear = false; R.shadowMap.enabled = true; R.shadowMap.type = T.PCFSoftShadowMap; R.toneMapping = T.NoToneMapping;
 
 const loadImg = n => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = `art/${n}.jpg?v=6`; });
@@ -32,7 +34,7 @@ const px = (lon, lat) => [(((lon - 11 + 540) % 360)) / 360 * 1024, (84 - lat) / 
 const land = paper(1024, 640); land.g.drawImage(img.map, 0, 0, 1024, 640); for (const p of PLACES) say(land, p.name, clamp(px(p.lon, p.lat)[0], 100, 924), Math.min(px(p.lon, p.lat)[1], 512) - (p === HOME ? 34 : 0), 25, '#a9f5c8', 'center');
 const toLL = v => { const n = v.clone().normalize(); return px(Math.atan2(n.x, n.z) * 57.29578, Math.asin(n.y) * 57.29578); };
 const S = { mode: 'intro', t: 0, m: 0, c: target(PLACES[2].lat, PLACES[2].lon), war: [], focus: 'map', full: false, count: 0 };
-let clock = 0, scale = low ? 1 : 1, slow = 0;
+let clock = 0, scale = soft ? .5 : 1, slow = 0;
 
 function drawArc(g, a, b, k, col, w, dash) { g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.lineDashOffset = dash && !calm ? -clock * 40 % 24 : 0; g.beginPath(); let q; for (let i = 0; i <= 50; i++) { const p = toLL(path(a, b, i / 50 * k)); q && Math.abs(q[0] - p[0]) < 300 ? g.lineTo(...p) : g.moveTo(...p); q = p; } g.stroke(); g.setLineDash([]); return q; }
 function drawMap() {
@@ -86,7 +88,7 @@ let W, H, aspect, turned;
 // phones always play sideways: held upright, the whole page is turned a quarter
 const at = e => turned ? [e.clientY, H - e.clientX] : [e.clientX, e.clientY];
 function size() { W = innerWidth || 1280; H = innerHeight || 720;   // a page opened out of sight has no size yet
-  if (turned = touch && H > W) [W, H] = [H, W]; document.body.style.cssText = turned ? `width:${W}px;height:${H}px;transform:translateX(${H}px) rotate(90deg)` : ''; aspect = W / H; const d = Math.min(devicePixelRatio || 1, 2); R.setPixelRatio(d); R.setSize(W, H, false); const q = Math.min(d, low ? 1.5 : 1.75) * scale; main.setSize(W * q, H * q); view(1); }
+  if (turned = touch && H > W) [W, H] = [H, W]; document.body.style.cssText = turned ? `width:${W}px;height:${H}px;transform:translateX(${H}px) rotate(90deg)` : ''; aspect = W / H; const d = Math.min(devicePixelRatio || 1, 2); R.setPixelRatio(scale < .6 ? d * scale * 1.25 : d); R.setSize(W, H, false); const q = Math.min(d, low ? 1.5 : 1.75) * scale; main.setSize(W * q, H * q); view(1); }
 const IA = 16 / 9; let zoom = 0;
 function view(k) {
   const v = room.view, tall = aspect < 1.05; let w, h, x = .5, y = .5;
@@ -159,6 +161,6 @@ function tick(dt) {
   for (const f of [city.fw, silo.fw, flight.fw]) if (f) { f.u.res.value.set(main.main.width, main.main.height); f.u.px.value = Math.max(1.3, main.main.height / 620); }
   main.render(R, L, null);
 }
-let last = 0; function loop(n) { const dt = Math.min(.25, (n - last) / 1000 || .016); last = n; if (!window.__hold) { tick(dt); slow = document.hidden || dt > .12 ? slow : dt > .036 ? slow + 1 : Math.max(0, slow - 2); if (slow > 60 && scale > .65) { scale *= .8; slow = 0; size(); } } requestAnimationFrame(loop); }
+let last = 0; function loop(n) { const dt = Math.min(.25, (n - last) / 1000 || .016); last = n; if (!window.__hold) { tick(dt); slow = document.hidden ? 0 : dt > .036 ? slow + Math.min(5, dt / .036) : Math.max(0, slow - 2); if (slow > 60 && scale > .35) { scale *= .8; slow = 0; size(); } } requestAnimationFrame(loop); }
 snd.load(); snd.wake(); for (const e of ['pointerdown', 'pointerup', 'keydown']) addEventListener(e, snd.wake, { passive: true });
-setMissile(); size(); drawMap(); drawClock(); tabs(); document.body.dataset.mode = 'intro'; $('#start').disabled = false; $('#start').textContent = 'ENTER THE SILO'; window.__ge = { S, go, tick, city, silo, flight, room, R }; requestAnimationFrame(loop);
+setMissile(); size(); drawMap(); drawClock(); tabs(); document.body.dataset.mode = 'intro'; if (soft) $('#msg').textContent += ' Light mode is on. For the full show, turn on graphics acceleration in your browser settings.'; $('#start').disabled = false; $('#start').textContent = 'ENTER THE SILO'; window.__ge = { S, go, tick, city, silo, flight, room, R }; requestAnimationFrame(loop);
