@@ -3,6 +3,7 @@ const NAMES = ['alarm', 'count', 'sindi', 'rocket', 'far', 'bang1', 'bang2', 'fi
 let ctx, out, air, ready; const buf = {}, live = new Set(); export let muted = false;
 export const load = () => ready ??= start();
 export const wake = () => ctx?.resume();
+export const asleep = () => !!ctx && ctx.state !== 'running';   // the browser itself stopped the sound
 async function start() {
   ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); const c = ctx.createDynamicsCompressor(); out.connect(c).connect(ctx.destination); hum();
   document.addEventListener('visibilitychange', () => document.hidden ? ctx.suspend() : ctx.resume());

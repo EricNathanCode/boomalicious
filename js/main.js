@@ -77,7 +77,7 @@ const used = new Set(), STEPS = [['map', 'map', 'tprev', 'tnext'], ['next', 'nex
 for (const n in hot) hot[n].addEventListener('click', () => { used.add(n); guide(); });
 function guide() { const done = used.has('launch') || used.has('time'), s = STEPS.find(([, ...k]) => !k.some(n => used.has(n))); document.body.classList.toggle('knows', done); for (const n in hot) hot[n].classList.toggle('point', !done && n === s[0]); }
 guide();
-const toggleSound = () => { snd.mute(!snd.muted); for (const b of [hot.sound, $('#mute')]) b.setAttribute('aria-pressed', snd.muted); $('#mute').textContent = snd.muted ? 'SOUND OFF' : 'SOUND ON'; }; hot.sound.onclick = $('#mute').onclick = toggleSound;
+const toggleSound = () => { if (snd.asleep()) { snd.wake(); snd.mute(false); } else snd.mute(!snd.muted); if (!snd.muted) tick1(); for (const b of [hot.sound, $('#mute')]) b.setAttribute('aria-pressed', snd.muted); $('#mute').textContent = snd.muted ? 'SOUND OFF' : 'SOUND ON'; }; hot.sound.onclick = $('#mute').onclick = toggleSound;
 for (const b of document.querySelectorAll('[data-focus]')) b.onclick = () => { S.focus = b.dataset.focus; tabs(); };
 const tabs = () => { for (const b of document.querySelectorAll('[data-focus]')) b.setAttribute('aria-pressed', b.dataset.focus === S.focus); };
 addEventListener('keydown', e => { if (S.mode !== 'room' || e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ')) return; const k = { ArrowLeft: () => aim(S.c.lat, S.c.lon - 6), ArrowRight: () => aim(S.c.lat, S.c.lon + 6), ArrowUp: () => aim(S.c.lat + 5, S.c.lon), ArrowDown: () => aim(S.c.lat - 5, S.c.lon), '[': () => pick(-1), ']': () => pick(1), ' ': fire, Enter: fire }[e.key]; if (k) { e.preventDefault(); k(); } });
