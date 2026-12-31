@@ -46,7 +46,7 @@ function drawMap() {
 }
 function drawInfo() {
   const g = info.g, m = MISSILES[S.m]; g.fillStyle = '#04100b'; g.fillRect(0, 0, 640, 726); say(info, m.name, 320, 60, 58, AMB, 'center', 600); say(info, m.kind, 320, 116, 36, GREEN, 'center', 600); g.strokeStyle = '#2c7a52'; g.lineWidth = 3; g.strokeRect(24, 150, 592, .1);
-  [['LENGTH', m.len + ' M'], ['WEIGHT', m.mass], ['NOISE', m.noise + ' / 5']].forEach(([a, b], i) => { say(info, a, 290, 226 + i * 134, 30, '#4fae7e'); say(info, b, 290, 270 + i * 134, 46, GREEN, 'left', 330); }); say(info, m.joke, 320, 684, 34, AMB, 'center', 600); g.fillStyle = 'rgba(0,0,0,0)'; info.t.needsUpdate = true;
+  [['LENGTH', m.len + ' M'], ['WEIGHT', m.mass], ['NOISE', m.noise + ' / 5']].forEach(([a, b], i) => { say(info, a, 290, 226 + i * 134, 30, '#4fae7e'); say(info, b, 290, 270 + i * 134, 46, GREEN, 'left', 330); }); say(info, `ROCKET ${S.m + 1} / ${MISSILES.length}`, 290, 622, 30, AMB); say(info, m.joke, 320, 684, 34, AMB, 'center', 600); g.fillStyle = 'rgba(0,0,0,0)'; info.t.needsUpdate = true;
 }
 function drawClock() { const g = clk.g, ms = new Date(2027, 0, 1) - Date.now(), s = Math.max(0, ms / 1000 | 0), d = v => String(v).padStart(2, '0'); g.fillStyle = '#100302'; g.fillRect(0, 0, 512, 90); say(clk, ms > 0 ? `${d(s / 3600 | 0)}:${d((s / 60 | 0) % 60)}:${d(s % 60)}` : 'HAPPY 2027', 256, 49, 82, '#ff4a2a', 'center', 490); clk.t.needsUpdate = true; }
 function drawHud(kind) {
@@ -69,7 +69,13 @@ const tick1 = () => snd.play('click', { gain: .7, dur: .5 }), live = s => $('#li
 // ---- page buttons that sit on top of the picture ----
 const hot = {}; for (const b of document.querySelectorAll('[data-spot]')) hot[b.dataset.spot] = b;
 hot.prev.onclick = () => pick(-1); hot.next.onclick = () => pick(1); hot.tprev.onclick = () => visit(-1); hot.tnext.onclick = () => visit(1); hot.map.onclick = aimAt; hot.launch.onclick = fire;
-hot.full.onclick = () => { S.full = !S.full; tick1(); }; const toggleSound = () => { snd.mute(!snd.muted); for (const b of [hot.sound, $('#mute')]) b.setAttribute('aria-pressed', snd.muted); $('#mute').textContent = snd.muted ? 'SOUND OFF' : 'SOUND ON'; }; hot.sound.onclick = $('#mute').onclick = toggleSound;
+hot.full.onclick = () => { S.full = !S.full; tick1(); }; 
+// a hand shows what to press next: aim, pick, launch. Each step is done once it has been used.
+const used = new Set(), STEPS = [['map', 'map', 'tprev', 'tnext'], ['next', 'next', 'prev'], ['launch', 'launch']];
+for (const n in hot) hot[n].addEventListener('click', () => { used.add(n); guide(); });
+function guide() { const s = STEPS.find(([, ...k]) => !k.some(n => used.has(n))) || STEPS[2]; for (const n in hot) hot[n].classList.toggle('point', n === s[0]); }
+guide();
+const toggleSound = () => { snd.mute(!snd.muted); for (const b of [hot.sound, $('#mute')]) b.setAttribute('aria-pressed', snd.muted); $('#mute').textContent = snd.muted ? 'SOUND OFF' : 'SOUND ON'; }; hot.sound.onclick = $('#mute').onclick = toggleSound;
 for (const b of document.querySelectorAll('[data-focus]')) b.onclick = () => { S.focus = b.dataset.focus; tabs(); };
 const tabs = () => { for (const b of document.querySelectorAll('[data-focus]')) b.setAttribute('aria-pressed', b.dataset.focus === S.focus); };
 addEventListener('keydown', e => { if (S.mode !== 'room' || e.target.closest?.('button') && (e.key === 'Enter' || e.key === ' ')) return; const k = { ArrowLeft: () => aim(S.c.lat, S.c.lon - 6), ArrowRight: () => aim(S.c.lat, S.c.lon + 6), ArrowUp: () => aim(S.c.lat + 5, S.c.lon), ArrowDown: () => aim(S.c.lat - 5, S.c.lon), '[': () => pick(-1), ']': () => pick(1), ' ': fire, Enter: fire }[e.key]; if (k) { e.preventDefault(); k(); } });
@@ -88,7 +94,7 @@ function view(k) {
   else { w = Math.max(aspect / IA, .93); h = w * IA / aspect; }
   if (zoom > 0) { const b = room.box('cam'), z = smooth(0, 1, zoom), zh = Math.min(b.h * .8, b.w * .84 * IA / aspect), zw = zh * aspect / IA; const l = (a, c) => lerp(a, c, z); x = l(x, b.x + b.w / 2); y = l(y, b.y + b.h * .48); w = l(w, zw); h = l(h, zh); }
   v.x += (x - v.x) * k; v.y += (y - v.y) * k; v.w += (w - v.w) * k; v.h += (h - v.h) * k;
-  const put = (b, x0, y0, x1, y1, min) => { const [a, c] = room.toPage(x0, y0, W, H), [d, e] = room.toPage(x1, y1, W, H), bw = Math.max(d - a, min), bh = Math.max(e - c, min); b.style.cssText = `left:${(a + d - bw) / 2}px;top:${(c + e - bh) / 2}px;width:${bw}px;height:${bh}px`; };
+  const put = (b, x0, y0, x1, y1, min) => { const [a, c] = room.toPage(x0, y0, W, H), [d, e] = room.toPage(x1, y1, W, H), bw = Math.max(d - a, min), bh = Math.max(e - c, min); b.style.cssText = `--kw:${d - a}px;--kh:${e - c}px;left:${(a + d - bw) / 2}px;top:${(c + e - bh) / 2}px;width:${bw}px;height:${bh}px`; };
   { const y = room.toPage(.5, .687, W, H)[1]; $('#tip').style.cssText = `top:${y}px;font-size:${clamp(.036 / v.h * H, 13, 18)}px`; }     // on the bare strip between the screens and the buttons
   for (const n in hot) { const b = room.box(n); put(hot[n], b.x, b.y, b.x + b.w, b.y + b.h, low ? 44 : 28); }
 }

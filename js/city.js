@@ -2,15 +2,17 @@
 import * as T from '../lib/three.module.min.js';
 import { V3, lerp, smooth, clamp, rng, NOISE } from './gfx.js';
 import { Puffs } from './puffs.js';
-import { Fireworks, PARTY } from './fireworks.js';
+import { COL, Fireworks, PARTY } from './fireworks.js';
 import { heartAt } from './missiles.js';
+import { Blast, FORM, palette } from './blast.js';
 import { sky } from './silo.js';
 
-export const HIT = 1.6, BURST = 7.4, YEAR = 14.5, DIVE = 4;
+export const HIT = 1.6, BURST = 6.4, YEAR = 17.2, DIVE = 4;
 const LIGHTS = `uniform vec3 bP,bC,f1P,f1C; uniform float wave,back;
   vec3 lit(vec3 p, vec3 n){ vec3 d = bP-p; float l = length(d); vec3 c = bC*max(dot(n,d/l)*.8+.2,0.)/(1.+l*l/160000.); d = f1P-p; l = length(d); return c + f1C*max(dot(n,d/l)*.7+.3,0.)/(1.+l*l/360000.); }
   float hs(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
   float on(vec3 p){ float r = length(p.xz); return mix(1.-smoothstep(-20.,60.,wave-r), 1., back*step(420.,r)); }`;
+const bob = b => Math.sin(b * 4.2) * 95 * (1 - Math.exp(-b));   // SIX SEVEN: one goes up while the other goes down
 export class City {
   constructor(low) {
     this.low = low; this.scene = new T.Scene(); this.camera = new T.PerspectiveCamera(45, 1, 2, 30000);
@@ -24,7 +26,7 @@ export class City {
         vec3 col = vec3(1.,.55,.2)*(st*.17*dots+big*.75)*k*den*exp(-length(p.xz)/6000.) + vec3(.004,.005,.007); col += lit(p,vec3(0.,1.,0.))*vec3(.05,.045,.04);
         col += vec3(1.,.3,.06)*smoothstep(.52,.8,texture2D(noise,p.xz*.004).r)*smoothstep(520.,60.,length(p.xz))*step(length(p.xz),wave)*(1.-back)*1.4;
         if(p.z>shore) col = vec3(.002,.004,.008)+lit(p,vec3(0.,1.,0.))*.02; gl_FragColor = vec4(col,1.); }` })); ground.rotation.set(0, 0, 0); ground.frustumCulled = false; this.scene.add(ground);
-    this.puffs = new Puffs(low ? 420 : 760, false, true); this.scene.add(this.puffs.mesh); this.fw = new Fireworks(low ? 4200 : 9000); this.scene.add(this.fw.mesh);
+    this.puffs = new Puffs(low ? 90 : 220, true); this.scene.add(this.puffs.mesh); this.blast = new Blast(low ? 16000 : 42000); this.scene.add(this.blast.mesh); this.fw = new Fireworks(low ? 5000 : 12000); this.scene.add(this.fw.mesh);
     const R = rng(11); this.seeds = Array.from({ length: 760 }, () => [R(), R(), R(), R() * 9]);
     const trail = this.trail = new T.Mesh(new T.CylinderGeometry(1.5, 5, 1, 8, 1, true), new T.MeshBasicMaterial({ color: new T.Color(14, 9, 5) })); this.scene.add(trail);
     this.box = new T.BoxGeometry(1, 1, 1).translate(0, .5, 0); this.g = {};
@@ -53,8 +55,9 @@ export class City {
         c = mix(c,vec3(.02,.013,.01),1.-exp(-length(cameraPosition-p)*.00012)); gl_FragColor = vec4(c,1.); }` })); this.blocks.frustumCulled = false; this.scene.add(this.blocks);
     if (!this.lamps) { this.scene.add(this.hemi = new T.HemisphereLight(0x8090b0, 0xffb060, 1.4)); this.lamp = new T.PointLight(0xffffff, 0, 0, 1); this.scene.add(this.lamp); this.lamps = 1; }
   }
-  start(c, m) { this.build(c); this.m = m; this.t = 0; this.shown = 0; this.fw.clear(); this.puffs.begin(); this.puffs.end(); const u = this.u; u.wave.value = -100; u.back.value = 0; u.bC.value.setRGB(0, 0, 0); u.f1C.value.setRGB(0, 0, 0); this.sky.userData.u.flash.value.setRGB(0, 0, 0); this.sky.userData.u.warm.value = .05; this.trail.visible = false;
-    for (let i = 0; i < 16; i++) this.fw.at(HIT + .3 + i * .33, () => { const a = Math.random() * 6.283, h = 170 + 420 * (1 - Math.exp(-i * .33 / 3)); this.fw.ball(V3(Math.cos(a) * (180 + i * 14), h + Math.sin(a) * 150, 260), 150 + Math.random() * 120, this.low ? 45 : 90, PARTY[i % 8], { inner: 'white', trail: .3 }); }); }
+  start(c, m) { this.build(c); this.m = m; this.blast.load(m.id, COL); this.blast.mesh.visible = false; const pal = palette(m.id), k0 = this.low ? .5 : 1; this.t = 0; this.shown = 0; this.fw.clear(); this.puffs.begin(); this.puffs.end(); const u = this.u; u.wave.value = -100; u.back.value = 0; u.bC.value.setRGB(0, 0, 0); u.f1C.value.setRGB(0, 0, 0); this.sky.userData.u.flash.value.setRGB(0, 0, 0); this.sky.userData.u.warm.value = .05; this.trail.visible = false;
+    this.fw.at(HIT, () => { const o = V3(0, 110, 0); this.fw.ball(o, 1050, 420 * k0, pal[0], { bright: 5, inner: pal[1], trail: .8, life: 2.6, drag: 1.5, jitter: .5 }); this.fw.willow(o, 640, 260 * k0, 'gold'); this.fw.crackle(o, 520, 300 * k0, 'white'); });   // streamers thrown out by the hit
+    for (let i = 0; i < 12; i++) this.fw.at(HIT + .8 + i * .33, () => { const s = i % 2 ? 1 : -1; this.fw.ball(V3(s * (430 + Math.random() * 620), 260 + Math.random() * 520, -120), 90 + Math.random() * 110, 80 * k0, pal[i % 4], { inner: i % 3 ? null : 'white', bright: 3.4, trail: .3 }); }); }
   // falling towards the city, k from 0 to 1
   dive(k, aspect) {
     const C = this.camera, e = k * k * (.55 + .45 * k), h = lerp(1750, 70, e); C.fov = 58; C.aspect = aspect; C.position.set(-260 * (1 - e) + Math.sin(k * 31) * 1.5, h, lerp(480, 120, e)); C.up.set(0, 1, 0); C.lookAt(0, 0, lerp(-520, -60, e)); C.rotateZ(.25 * (1 - k)); C.updateProjectionMatrix(); this.h = h; this.u.t.value += .016; this.fw.step(0);   // sends the cleared sky, or the last show would still hang there
@@ -64,46 +67,53 @@ export class City {
     const t = this.t += dt, u = this.u, b = t - HIT, C = this.camera, F = this.fw; u.t.value = t;
     C.fov = aspect < 1 ? 62 : 45; C.aspect = aspect; C.up.set(0, 1, 0); C.position.set(Math.sin(t * .05) * 60, 9, 2300); C.lookAt(0, aspect < 1 ? 640 : 455, 0); C.updateProjectionMatrix(); C.updateMatrixWorld();
     this.trail.visible = b < 0 && t > .5; if (this.trail.visible) { const k = (t - .5) / (HIT - .5), h = 2100 * (1 - k * k); this.trail.position.set(h * .35, h + 200, 0); this.trail.scale.set(1, 420, 1); this.trail.rotation.z = -.337; }
-    const hot = b > 0 ? 95 * Math.exp(-b * 3.2) + 20 * Math.exp(-b * .62) : 0, H = 120 + 560 * (1 - Math.exp(-b / 3.2));
-    u.bP.value.set(0, b > 0 ? H : 100, 60); const hc = i => hot * (.35 + .5 * (.5 + .5 * Math.cos(b * 2.1 + i * 2.094))), cr = hc(0), cg = hc(2), cb = hc(1); u.bC.value.setRGB(cr, cg, cb);   // the light on the city runs through all the colors
-    this.sky.userData.u.flash.value.setRGB(cr * .009, cg * .009, cb * .009); this.flash = b > 0 ? 9 * Math.exp(-b * 5) : 0; this.shake = b > .45 ? .011 * Math.exp(-(b - .45) * 1.1) : 0; this.ring = b > 0 && b < 3 ? b * .55 : 0;
+    const hot = b > 0 ? 80 * Math.exp(-b * 3.6) + 11 * Math.exp(-b * .45) : 0, H = 140 + 740 * (1 - Math.exp(-b / 2.2)), R = 40 + 310 * (1 - Math.exp(-b / 1.9)), rm = 75 + 165 * (1 - Math.exp(-b / 2)), G = this.blast.u;
+    u.bP.value.set(0, b > 0 ? H : 100, 60); const q = b > 0 ? b * .9 % 4 : 0, c0 = COL[palette(this.m.id)[q | 0]], c1 = COL[palette(this.m.id)[(q + 1 | 0) % 4]], hc = i => hot * lerp(lerp(c0[i], c1[i], q % 1), 1, .35 * Math.exp(-Math.max(b, 0))), cr = hc(0), cg = hc(1), cb = hc(2); u.bC.value.setRGB(cr, cg, cb);   // the light on the city runs through the rocket's colors
+    this.sky.userData.u.flash.value.setRGB(cr * .009, cg * .009, cb * .009); this.flash = b > 0 ? 6 * Math.exp(-b * 14) : 0; this.shake = b > .45 ? .011 * Math.exp(-(b - .45) * 1.1) : 0; this.ring = b > 0 && b < 3 ? b * .55 : 0;
     F.step(dt); const L = F.glow({}); if (L.power) { u.f1P.value.copy(L.p); const k = Math.min(L.power, 60) * .22; u.f1C.value.setRGB(L.col[0] * k, L.col[1] * k, L.col[2] * k); this.sky.userData.u.flash.value.add({ r: L.col[0] * k * .003, g: L.col[1] * k * .003, b: L.col[2] * k * .003 }); } else u.f1C.value.setRGB(0, 0, 0);
     this.lamp.position.copy(b > 0 && t < BURST ? u.bP.value : L.p || u.bP.value); const lc = t < BURST ? u.bC.value : u.f1C.value; this.lamp.color.copy(lc); this.lamp.intensity = 260;
-    if (b > 0 && t < BURST + 3.5) this.cloud(b, H, t); else { this.puffs.begin(); this.puffs.end(); }
+    this.blast.mesh.visible = b > 0 && t < BURST + FORM + 3.2; G.b.value = b; G.g.value = t - BURST; G.H.value = H; G.R.value = R; G.rm.value = rm; G.px.value = F.u.res.value.y / 420; G.size.value = Math.min(860, 820 * aspect);
+    if (b > 0 && t < BURST + 1) this.cloud(b, H, t, R, rm); else { this.puffs.begin(); this.puffs.end(); }
     if (t > BURST && !this.shown) { this.shown = 1; this.show(V3(0, H, 0)); }
-    if (t > YEAR && this.shown < 2) { this.shown = 2; this.year(aspect); this.next = t + 3.2; }
-    if (this.shown > 1 && t > this.next) { this.next = t + .45 + Math.random() * .5; this.random(aspect); }
+    if (t > YEAR && this.shown < 2) { this.shown = 2; this.year(aspect); this.next = t + 2.2; this.row = t + 6; }
+    if (this.shown > 1 && t > this.next) { this.next = t + .32 + Math.random() * .42; this.random(aspect); }
+    if (this.shown > 1 && t > this.row) { this.row = t + 7 + Math.random() * 3; this.volley(); }
     return [[this.scene, C]];
   }
   get horizon() { return V3(0, 0, 700).project(this.camera).y * .5 + .5; }
-  cloud(b, H, t) {
-    const P = this.puffs, N = P.max, gone = smooth(BURST - .1, BURST + 2.6, t), solid = 1 - gone, puffUp = 1 + gone * .5, nCap = N * .46 | 0, nStem = N * .26 | 0, Rm = 40 + 235 * (1 - Math.exp(-b / 2.8)), rm = 75 + 105 * (1 - Math.exp(-b / 3)), cool = Math.exp(-b / 3.6), grow = Math.min(1, b * 3.5 + .1); P.begin();
-    const pulse = 1.1 * Math.exp(-((t - BURST) ** 2) * 9);
+  // dark smoke inside the glowing cloud, lit by it. See-through, so it is drawn from the back to the front.
+  cloud(b, H, t, R, rm) {
+    const P = this.puffs, N = P.max, nCap = N * .6 | 0, solid = 1 - smooth(BURST - .1, BURST + .9, t), grow = 1 - Math.exp(-b * 4), heat = 1.15 * Math.exp(-b * 1.5), L = []; P.begin();
     for (let i = 0; i < N; i++) {
-      const [a, c, d, s] = this.seeds[i], th = a * 6.283 + b * .05;
-      if (i < nCap) { const ph = c * 6.283 - 3.2 * (1 - Math.exp(-b / 4)) * 2, q = i % 5 ? (Rm + rm * Math.cos(ph)) : Rm * Math.sqrt(d) * .9, y = i % 5 ? rm * .82 * Math.sin(ph) : rm * .62 * (1 - d * .4); P.put(Math.cos(th) * q * puffUp, H + y, Math.sin(th) * q * puffUp, (62 + d * 58) * grow, (1.35 * cool * (i % 5 ? .95 - .4 * Math.cos(ph) : .7) + pulse), solid, s, 1); }
-      else if (i < nCap + nStem) { const k = (c + b * .09) % 1, q = (34 + 60 * (2 * k - 1) ** 2) * Math.sqrt(d) * 1.1; P.put(Math.cos(th + k * 3) * q, k * (H - rm * .2), Math.sin(th + k * 3) * q, (40 + a * 34) * grow, 1.3 * cool * (1.05 - k * .3) + pulse * .6, solid * Math.min(1, k * 8 + .3), s, .85); }
-      else { const q = 1000 * (1 - Math.exp(-b / 2.6)) * (.45 + .55 * c), z = Math.sin(th) * q; P.put(Math.cos(th) * q, 12 + 30 * d * grow, z, (30 + 48 * d) * grow, .95 * Math.exp(-b * 1.5), Math.min(solid, 1 - smooth(4, 7.5, b)), s, .8); }
+      const [a, c, d, s] = this.seeds[i], th = a * 6.283 + b * .08;
+      const id = this.m.id, twin = id === 'six' ? (i % 2 ? 1 : -1) : 0, f = id === 'boompanes' ? [1, 1, .66, .42][i % 4] : twin ? .7 : 1;
+      if (!['boompanes', 'love', 'skibidi', 'six'].includes(id)) continue;   // the others are made of light only
+      if (i < nCap) {
+                if (id === 'love') { const [x, y] = heartAt(a), q = .8 * Math.sqrt(c); L.push([x * q * R * 1.35, H + 20 + y * q * R * 1.35, (d - .5) * 120, (70 + d * 40) * grow, heat, s]); continue; }
+        const ph = c * 6.283 - 5.5 * (1 - Math.exp(-b / 3.5)) - b * .2, q = (R * f + rm * f * .62 * Math.cos(ph)) * (i % 5 ? 1 : d); L.push([Math.cos(th) * q + twin * 310, H * (twin ? 1 : f === 1 ? id === 'boompanes' ? 1.08 : 1 : f === .66 ? .56 : .24) + twin * bob(b) + rm * f * .5 * Math.sin(ph), Math.sin(th) * q, (rm * .5 + d * 55) * f * grow, heat, s]);
+      } else { const k = (c + b * .1) % 1, q = (18 + 55 * Math.abs(2 * k - 1) ** 2.5) * d * f; L.push([Math.cos(th + k * 4) * q + twin * 310, k * (H + twin * bob(b)) * .9, Math.sin(th + k * 4) * q, (34 + a * 34) * f * grow, heat * (1.1 - k * .4), s]); }
     }
-    P.end(); const u = P.u, h = this.u.bC.value; u.sun.value.set(0, H * .55, 40); u.sunCol.value.setRGB(h.r * .1, h.g * .1, h.b * .1); u.sunR.value = 420; u.sun2.value.copy(this.u.f1P.value).setZ(300); u.sun2Col.value.copy(this.u.f1C.value).multiplyScalar(.35); u.sun2R.value = 500; u.tint.value.setRGB(.4, .35, .31); u.sky.value.setRGB(.03, .034, .05); u.ground.value.setRGB(.05, .026, .012);
+    for (const [x, y, z, r, h, s] of L.sort((m, n) => m[2] - n[2])) P.put(x, y, z, r, h, solid * .8, s, 1);
+    P.end(); const u = P.u, h = this.u.bC.value; u.sun.value.set(0, H * .5, 160); u.sunCol.value.setRGB(h.r * .16, h.g * .16, h.b * .16); u.sunR.value = 380; u.sun2.value.copy(this.u.f1P.value).setZ(300); u.sun2Col.value.copy(this.u.f1C.value).multiplyScalar(.3); u.sun2R.value = 500; u.tint.value.setRGB(.34, .31, .3); u.sky.value.setRGB(.02, .023, .035); u.ground.value.setRGB(.04, .022, .012);
   }
+  // the burst itself, side shells while the picture glows, then the rocket's own show
   show(o) {
+    const F = this.fw, k = this.low ? .5 : 1, r = Math.random, C = palette(this.m.id);
+    F.ball(o, 760, 520 * k, C[0], { bright: 4.5, inner: C[1], trail: .55, life: 2.7 }); F.crackle(o, 420, 220 * k, C[2]);
+    for (let i = 0; i < 9; i++) F.at(1.1 + i * .36, () => { const s = i % 2 ? 1 : -1; F.ball(V3(s * (900 + r() * 420), 330 + r() * 560, -200), 120 + r() * 90, 80 * k, C[i % 4], { bright: 3.2, inner: i % 3 ? null : 'white', life: 1.9 }); });
+    F.at(FORM, () => { F.crackle(V3(0, 700, 0), 620, 260 * k, C[1]); this.solo(); });
+  }
+  solo() {
     const F = this.fw, k = this.low ? .5 : 1, r = Math.random, id = this.m.id;
-    F.ball(o, 430, 620 * k, 'gold', { bright: 7, inner: 'red', trail: .5, life: 3 }); F.crackle(o, 330, 200 * k);
     if (id === 'boompanes') for (let i = 0; i < 5; i++) F.at(.8 + i * 1.05, () => { const p = V3([-520, 520, 0, -300, 300][i], [660, 660, 860, 780, 780][i], 0); F.ball(p, 400, 420 * k, i % 2 ? 'gold' : 'red', { bright: 6.5, inner: i % 2 ? 'red' : 'gold', life: 2.8 }); F.crackle(p, 260, 90 * k); });
     if (id === 'huss') for (let i = 0; i < 20; i++) F.at(.4 + (i >> 1) * .55 + (i % 2) * .16, () => { const x = ((i >> 1) % 5 - 2) * 300, z = i % 2 ? 90 : -90; F.rise(V3(x * .4 + z, 20, 0), V3(x + z * 1.5, 620 + (i % 3) * 120, 0), .7, 'white', p => F.ball(p, 170, 100 * k, i % 2 ? 'cyan' : 'orange', { inner: 'white', life: 1.6 })); });
     if (id === 'love') [[0, 700, 360], [-640, 640, 240], [640, 640, 240], [-380, 920, 160], [380, 920, 160]].forEach(([x, y, z], i) => F.at(1 + i * .75, () => { const n = (z > 200 ? 170 : 100) * (this.low ? .65 : 1), pts = Array.from({ length: n * 1.6 | 0 }, (_, q) => { const [a, b] = heartAt(q / n), c = q < n ? 1 : .62; return [x + a * z * c, y + b * z * c, 0, q < n ? (i ? 'pink' : 'red') : 'white']; }); F.picture(V3(x, y, 0), pts, 'pink', 3.2); }));
     if (id === 'back') for (let i = 0; i < 18; i++) F.at(.6 + i * .3 + (i > 8 ? .5 : 0), () => { const a = i < 9 ? i / 8 : (17 - i) / 8, p = V3(lerp(-780, 780, a), 560 + 300 * Math.sin(a * 3.14159), 0); F.ball(p, 210, 130 * k, i < 9 ? 'orange' : 'red', { inner: 'gold', trail: .5 }); if (i % 3 === 2) F.willow(p, 260, 150 * k, 'orange'); });
     if (id === 'skibidi') for (let i = 0; i < 26; i++) F.at(.5 + i * .22, () => { const p = V3((r() - .5) * 1400, 430 + r() * 480, 0), c = ['green', 'pink', 'gold', 'cyan', 'purple'][i % 5]; F.ring(p, 110 + r() * 110, 66 * k, c, r() * 1.2, [0, 3, 4, 5][i % 4], r() * 3); if (i % 3 === 0) F.crackle(p, 150, 50 * k, 'white'); });
     if (id === 'rizz') for (let i = 0; i < 9; i++) F.at(.8 + i * .62, () => { const p = V3((i % 3 - 1) * 480, 600 + (i * 5 % 3) * 130, 0); F.ball(p, 290, 200 * k, i % 2 ? 'purple' : 'gold', { twinkle: 1, life: 3.4, inner: i % 2 ? 'gold' : 'purple' }); });
-    if (id === 'six') for (let i = 0; i < 4; i++) F.at(.9 + i * 1.25, () => { const six = i % 2 === 0, x = six ? -330 : 330, y = six ? 690 : 740; F.picture(V3(x, y, 0), this.words(six ? '6' : '7', x, y, 2300, six ? 'cyan' : 'orange', six ? 'cyan' : 'gold', '150px Arial,sans-serif'), six ? 'cyan' : 'orange', 2.7); });
+    if (id === 'six') for (let i = 0; i < 14; i++) F.at(.3 + i * .36, () => { const six = i % 2 === 0, p = V3((six ? -1 : 1) * (260 + i % 3 * 210), 620 + (i * 5 % 4) * 90, 0); F.ball(p, 300, 230 * k, six ? 'cyan' : 'orange', { inner: six ? 'blue' : 'gold', life: 2.6, trail: .35 }); if (i % 3 === 0) F.crackle(p, 200, 80 * k, 'white'); });
     if (id === 'weng') for (let i = 0; i < 44; i++) F.at(.5 + i * .13, () => { const a = i * .5, q = 60 + i * 13, p = V3(Math.cos(a) * q * 1.3, 690 + Math.sin(a) * q * .55, 0); F.ball(p, 85, 46 * k, ['gold', 'orange', 'purple', 'pink'][i % 4], { life: 1.9, inner: i % 3 ? null : 'white' }); });
     if (id === 'ulti') { for (let i = 0; i < 14; i++) F.at(.3 + i * .2, () => F.ring(V3(0, 700, 0), 420 - i * 27, 60 * k, i % 2 ? 'cyan' : 'blue', i * .22)); F.at(3.3, () => { const p = V3(0, 700, 0); F.ball(p, 620, 480 * k, 'cyan', { bright: 3.5, inner: 'blue', trail: .5, life: 3.4 }); }); F.at(3.9, () => F.willow(V3(0, 760, 0), 700, 800 * k)); for (let i = 0; i < 8; i++) F.at(4 + i * .28, () => F.ball(V3((i % 2 ? 1 : -1) * (260 + i * 60), 560 + i % 3 * 150, 0), 200, 120 * k, i % 2 ? 'gold' : 'cyan', { inner: 'white' })); }
-    if (id === 'giant') { F.at(.9, () => F.willow(V3(0, 800, 0), 620, 950 * k)); F.at(2.6, () => { F.ball(V3(-420, 700, 0), 280, 260 * k, 'red', { inner: 'white' }); F.ball(V3(420, 700, 0), 280, 260 * k, 'red', { inner: 'white' }); }); F.at(4, () => F.willow(V3(0, 860, 0), 700, 1100 * k, 'orange')); }
-    if (id === 'chain') for (let i = 0; i < 34; i++) F.at(.8 + i * .13, () => { const a = i / 33, p = V3(lerp(-760, 760, i < 17 ? a * 2 : 2 - a * 2), 900 - 480 * Math.sin(a * 6.283) ** 2 - (i % 2) * 60, 0); F.crackle(p, 95, 34 * k, i % 3 ? 'white' : 'gold'); F.ball(p, 105, 44 * k, i % 2 ? 'red' : 'gold', { life: 1.3 }); });
-    if (id === 'swarm') for (let i = 0; i < 26; i++) F.at(.5 + i * .17, () => F.rise(V3((r() - .5) * 1500, 20, 0), V3((r() - .5) * 1500, 420 + r() * 560, 0), .95, 'gold', p => F.ball(p, 130 + r() * 90, 90 * k, PARTY[i % 8], { inner: 'white' })));
-    if (id === 'triangle') for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) F.at(.8 + j * 1.25 + i * .22, () => { const p = V3((i - 1) * 440, 620 + (i === 1 ? 210 : 0) + j * 20, 0), c = ['cyan', 'pink', 'gold', 'green'][(i + j) % 4]; F.ring(p, 200, 96 * k, c, 0, 3); F.ring(p, 95, 54 * k, 'white', 0, 3, Math.PI); });
-    if (id === 'mini') for (let i = 0; i < 62; i++) F.at(.6 + i * .075, () => { const p = V3((r() - .5) * 1300, 330 + r() * 640, (r() - .5) * 200); F.crackle(p, 80 + r() * 60, 42 * k, i % 4 ? 'white' : 'gold'); });
   }
   // words written with sparks, x and y are the middle, w is how wide the canvas of 420 x 150 is drawn
   words(text, x0, y0, w, top, low, font = '900 150px Impact,"Arial Black",sans-serif') {
@@ -115,8 +125,20 @@ export class City {
     const pts = this.words('2027', 0, 640, Math.min(1300, 1650 * aspect) * 1.2, 'gold', 'orange');
     this.fw.rise(V3(0, 20, 0), V3(0, 640, 0), 1, 'gold', p => { this.fw.picture(p, pts, 'gold', 7.5); this.fw.crackle(p, 420, 120 * (this.low ? .5 : 1)); });
   }
+  // one shell of the endless show, or where the visitor tapped
   random(aspect, at) {
-    const F = this.fw, r = Math.random, k = this.low ? .5 : 1, w = Math.min(1700, 1500 * aspect), p = at || V3((r() - .5) * w, 480 + r() * 520, 0), c = PARTY[r() * 8 | 0], z = r();
-    F.rise(V3(p.x * .8, 20, 0), p, at ? .55 : .95, 'gold', o => z < .3 ? F.willow(o, 260, 170 * k) : z < .5 ? F.ring(o, 190, 80 * k, c, r(), z < .4 ? 3 : 0) : F.ball(o, 170 + r() * 170, 190 * k, c, { inner: r() < .5 ? 'white' : null, twinkle: r() < .4 ? 1 : 0 }));
+    const F = this.fw, r = Math.random, k = this.low ? .5 : 1, w = Math.min(2300, 1500 * aspect), p = at || V3((r() - .5) * w, 430 + r() * 620, (r() - .5) * 300), c = PARTY[r() * 8 | 0], c2 = PARTY[r() * 8 | 0], z = r();
+    F.rise(V3(p.x * .8, 20, 0), p, at ? .55 : .95, 'gold', o => {
+      if (z < .2) F.willow(o, 300, 190 * k);
+      else if (z < .32) { F.ring(o, 210, 84 * k, c, r() * 1.3); F.ring(o, 210, 84 * k, c2, -r() * 1.3); F.ball(o, 90, 60 * k, 'white', { life: 1.4 }); }
+      else if (z < .42) F.picture(o, Array.from({ length: 90 * k + 20 | 0 }, (_, i, n = 90 * k + 20 | 0) => { const [a, b] = heartAt(i / n); return [o.x + a * 170, o.y + b * 170, o.z]; }), 'pink', 2.6);
+      else if (z < .55) { F.ball(o, 230, 130 * k, c, { life: 1.9 }); F.at(.75, () => { for (let i = 0; i < 6; i++) { const a = i * 1.047; F.crackle(V3(o.x + Math.cos(a) * 170, o.y + Math.sin(a) * 170, o.z), 70, 24 * k, i % 2 ? 'gold' : 'white'); } }); }
+      else F.ball(o, 200 + r() * 210, 220 * k, c, { inner: r() < .6 ? (r() < .5 ? 'white' : c2) : null, twinkle: r() < .4 ? 1 : 0, life: 2.6 });
+    });
+  }
+  // now and then a whole row at once, fanning out over the skyline
+  volley() {
+    const F = this.fw, k = this.low ? .5 : 1, a = PARTY[Math.random() * 8 | 0], b = PARTY[Math.random() * 8 | 0];
+    for (let i = -4; i <= 4; i++) F.at(Math.abs(i) * .13, () => F.rise(V3(i * 60, 20, 100), V3(i * 270, 760 - Math.abs(i) * 55, 100), .85, i % 2 ? a : b, o => F.ball(o, 170, 100 * k, i % 2 ? a : b, { inner: 'white', life: 2.1 })));
   }
 }

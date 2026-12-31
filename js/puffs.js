@@ -3,7 +3,7 @@ import * as T from '../lib/three.module.min.js';
 import { NOISE } from './gfx.js';
 
 export class Puffs {
-  constructor(max, soft = false, party = false) {
+  constructor(max, soft = false) {
     this.max = max; this.n = 0;
     const g = this.g = new T.InstancedBufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -11,16 +11,12 @@ export class Puffs {
     g.setAttribute('ps', this.pa = new T.InstancedBufferAttribute(this.a, 4).setUsage(T.DynamicDrawUsage));   // x y z size
     g.setAttribute('hs', this.pb = new T.InstancedBufferAttribute(this.b, 4).setUsage(T.DynamicDrawUsage));   // heat, solidity, seed, tone
     this.u = { noise: { value: NOISE }, sun: { value: new T.Vector3() }, sunCol: { value: new T.Color(0, 0, 0) }, sunR: { value: 1 }, sky: { value: new T.Color(.01, .012, .018) }, ground: { value: new T.Color(.008, .006, .004) }, tint: { value: new T.Color(.5, .46, .42) }, sun2: { value: new T.Vector3() }, sun2Col: { value: new T.Color(0, 0, 0) }, sun2R: { value: 1 }, fogCol: { value: new T.Color(0, 0, 0) }, fogD: { value: 0 } };
-    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.u, transparent: soft, depthWrite: !soft, defines: soft ? { SOFT: 1, WRAP: "1.15" } : { WRAP: ".55", ...(party && { PARTY: 1 }) },
+    this.mesh = new T.Mesh(g, new T.ShaderMaterial({ uniforms: this.u, transparent: soft, depthWrite: !soft, defines: soft ? { SOFT: 1, WRAP: "1.15" } : { WRAP: ".55" },
       vertexShader: `attribute vec4 ps,hs; varying vec2 q; varying vec4 vh; varying vec3 mv,wp; varying float R; void main(){ q = position.xy*1.02; vh = hs; R = ps.w; wp = ps.xyz; mv = (viewMatrix*vec4(ps.xyz,1.)).xyz; gl_Position = projectionMatrix*vec4(mv+vec3(q*R,0.),1.); }`,
       fragmentShader: `uniform sampler2D noise; uniform vec3 sun,sunCol,sky,ground,tint,sun2,sun2Col,fogCol; uniform float sunR,sun2R,fogD; uniform mat4 projectionMatrix;
         varying vec2 q; varying vec4 vh; varying vec3 mv,wp; varying float R;
         float hgt(vec2 p){ vec2 s = vec2(vh.z*7.13,vh.z*3.71); return texture2D(noise,p*.085+s).r*.74 + texture2D(noise,p*.2+s.yx).g*.26; }
-        vec3 hue(float k){ return pow(clamp(abs(fract(k+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.),vec3(1.4)); }
         vec3 fire(float h){ h = max(h,0.);
-          #ifdef PARTY
-          vec3 k = hue(floor(fract(vh.z*3.77)*9.)/9.)+.03; return k*pow(h,1.5)*1.9 + (k+.25)*pow(h,5.)*.9;   // every puff its own firework color
-          #endif
           return vec3(1.,.36,.075)*pow(h,2.2)*3.2 + vec3(1.,.75,.4)*pow(h,5.)*3.; }
         void main(){
           float l = dot(q,q); if(l>1.) discard;
@@ -35,9 +31,6 @@ export class Puffs {
           float cav = smoothstep(.05,.62,n);                       // dark folds between the lumps
           light += mix(ground,sky,N.y*.5+.5);
           vec3 c = tint*vh.w*light*(.62+.38*cav);
-          #ifdef PARTY
-          c = hue(floor(fract(vh.z*3.77)*9.)/9.)*(c*2.+.16*cav);
-          #endif
           c += fire(vh.x*(1.32-.85*n))*smoothstep(.02,.2,vh.x);
           c = mix(fogCol,c,exp(-length(mv)*fogD));
           float al = 1.;

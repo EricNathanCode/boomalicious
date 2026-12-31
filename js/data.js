@@ -9,11 +9,6 @@ export const MISSILES = [
   { id: 'six', name: 'SIX SEVEN', kind: 'THE LUCKY NUMBER', len: 16.7, dia: 1.7, mass: '67 T', noise: 5, joke: 'ANIM? PITO? BASTA SABOG' },
   { id: 'weng', name: 'WENG WENG', kind: 'THE DIZZY ONE', len: 15, dia: 1.8, mass: '38 T', noise: 4, joke: 'UMIIKOT ANG PANINGIN' },
   { id: 'ulti', name: 'ULTI', kind: 'THE FINAL SKILL', len: 25, dia: 2.4, mass: '113 T', noise: 5, joke: 'NAKA-CHARGE NA. ULTI NA!' },
-  { id: 'giant', name: 'GIGANTUTOK', kind: 'THE GOLDEN GIANT', len: 35.3, dia: 3, mass: '208 T', noise: 5, joke: 'PINAKAMALAKI, PINAKAMAINGAY' },
-  { id: 'chain', name: 'RATATATAY', kind: 'THE NON-STOP DAD', len: 18.3, dia: 1.68, mass: '36 T', noise: 4, joke: 'HINDI TITIGIL SI TATAY' },
-  { id: 'swarm', name: 'SABOGSABAY', kind: 'THE RAINBOW SWARM', len: 21, dia: 2.25, mass: '80 T', noise: 4, joke: 'ISANG PINDOT, SABAY-SABAY' },
-  { id: 'triangle', name: 'TATSULOCO', kind: 'THE CRAZY TRIANGLE', len: 13.6, dia: 2.11, mass: '59 T', noise: 3, joke: 'TATLONG KANTO, WALANG PRENO' },
-  { id: 'mini', name: 'LIITNING', kind: 'THE TINY STORM', len: 8.4, dia: .6, mass: '3 T', noise: 5, joke: 'MALIIT PERO MAY KIDLAT' },
 ];
 // The planet, its countries and their names are invented too (src/planet.py).
 export const { places: PLACES, grid } = await fetch('art/places.json').then(r => r.json());
